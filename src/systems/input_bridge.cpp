@@ -11,8 +11,9 @@ void EngineImpl::HandleInput(float dt)
     if(!looking){firstMouse=true;return;}
     if(firstMouse){lastMouseX=static_cast<float>(p.x);lastMouseY=static_cast<float>(p.y);firstMouse=false;}
     else{
-        yaw+=(static_cast<float>(p.x)-lastMouseX)*mouseSensitivity;
-        pitch=glm::clamp(pitch+(lastMouseY-static_cast<float>(p.y))*mouseSensitivity,-89.0f,89.0f);
+        const float dpi = dpiScale > 0.0f ? dpiScale : 1.0f;
+        yaw+=(static_cast<float>(p.x)-lastMouseX)*mouseSensitivity/dpi;
+        pitch=glm::clamp(pitch+(lastMouseY-static_cast<float>(p.y))*mouseSensitivity/dpi,-89.0f,89.0f);
         cameraFront=glm::normalize(glm::vec3(std::cos(glm::radians(yaw))*std::cos(glm::radians(pitch)),
             std::sin(glm::radians(pitch)),std::sin(glm::radians(yaw))*std::cos(glm::radians(pitch))));
     }
