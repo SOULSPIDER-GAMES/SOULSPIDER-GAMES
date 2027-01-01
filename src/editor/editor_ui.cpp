@@ -132,13 +132,13 @@ void DrawProjectAndConsole()
             ImGui::SameLine(110.0f);
             ImGui::TextDisabled("This PC  >  SoulSpider  >  Assets");
             ImGui::Separator();
-            ImGui::Button("Scenes", ImVec2(90.0f, 58.0f));
-            ImGui::SameLine();
-            ImGui::Button("Materials", ImVec2(90.0f, 58.0f));
-            ImGui::SameLine();
-            ImGui::Button("Meshes", ImVec2(90.0f, 58.0f));
-            ImGui::SameLine();
-            ImGui::Button("Textures", ImVec2(90.0f, 58.0f));
+            ImGui::Text("[Folder] Scenes");
+            ImGui::SameLine(130.0f);
+            ImGui::Text("[Folder] Materials");
+            ImGui::SameLine(280.0f);
+            ImGui::Text("[Folder] Meshes");
+            ImGui::SameLine(410.0f);
+            ImGui::Text("[Folder] Textures");
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("Console"))
@@ -179,11 +179,10 @@ void DrawEditorUI(Scene &scene, bool &isPlaying, float dpiScale,
         {
             if (ImGui::BeginMenu("File"))
             {
-                ImGui::MenuItem("New Scene", "Ctrl+N");
-                ImGui::MenuItem("Save Scene", "Ctrl+S");
+                ImGui::MenuItem("New Scene", "Ctrl+N", false, false);
+                ImGui::MenuItem("Save Scene", "Ctrl+S", false, false);
                 ImGui::Separator();
-                if (ImGui::MenuItem("Exit"))
-                    PostQuitMessage(0);
+                ImGui::MenuItem("Exit", nullptr, false, false);
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("Edit"))
@@ -225,7 +224,9 @@ void DrawEditorUI(Scene &scene, bool &isPlaying, float dpiScale,
                 isPlaying = true;
         }
         ImGui::SameLine();
+        ImGui::BeginDisabled();
         ImGui::Button("Ⅱ  PAUSE", ImVec2(76.0f, 27.0f));
+        ImGui::EndDisabled();
         ImGui::SameLine();
         ImGui::TextDisabled(isPlaying ? "PLAY MODE" : "EDIT MODE");
         ImGui::SameLine(width - 128.0f);
@@ -267,11 +268,13 @@ void DrawEditorUI(Scene &scene, bool &isPlaying, float dpiScale,
         ImGui::TextDisabled("| 3D Workspace");
         ImGui::SameLine();
         ImGui::SetCursorPosX(viewportWidth - 186.0f);
+        ImGui::BeginDisabled();
         ImGui::Button("Move");
         ImGui::SameLine();
         ImGui::Button("Rotate");
         ImGui::SameLine();
         ImGui::Button("Scale");
+        ImGui::EndDisabled();
         const ImVec2 mouse = ImGui::GetIO().MousePos;
         ImGui::SetCursorPosY(contentHeight - 28.0f);
         ImGui::TextDisabled("Perspective   |   Mouse %.0f, %.0f",
