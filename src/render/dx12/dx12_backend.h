@@ -31,6 +31,8 @@ struct EngineImpl
     HINSTANCE hInstance = nullptr;
     bool running = true;
     bool paused = false;
+    bool showSettings = false;
+    bool showMainMenuNotice = false;
 
     ID3D12Device *device = nullptr;
     IDXGISwapChain3 *swapChain = nullptr;
@@ -78,6 +80,7 @@ struct EngineImpl
     void Init();
     void Run();
     void Shutdown();
+    void TogglePause();
     void InitWindow();
     void InitDX12();
     void InitImGui();

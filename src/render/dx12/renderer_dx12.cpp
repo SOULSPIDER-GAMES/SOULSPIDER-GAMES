@@ -361,7 +361,7 @@ void EngineImpl::Render()
                 ImVec2(0.0f, 0.0f), ImVec2((float)WIDTH, (float)HEIGHT),
                 IM_COL32(5, 6, 12, 175));
 
-            const ImVec2 panelSize(440.0f, g_showSettings ? 430.0f : 390.0f);
+            const ImVec2 panelSize(440.0f, showSettings ? 430.0f : 390.0f);
             ImGui::SetNextWindowPos(
                 ImVec2(WIDTH * 0.5f, HEIGHT * 0.5f),
                 ImGuiCond_Always, ImVec2(0.5f, 0.5f));
@@ -381,7 +381,7 @@ void EngineImpl::Render()
             ImGui::Separator();
             ImGui::Spacing();
 
-            if (g_showSettings)
+            if (showSettings)
             {
                 ImGui::TextUnformatted("SETTINGS");
                 ImGui::Spacing();
@@ -390,7 +390,7 @@ void EngineImpl::Render()
                 ImGui::SliderFloat("##MouseSensitivity", &mouseSensitivity, 0.01f, 0.30f, "%.2f");
                 ImGui::Spacing();
                 if (ImGui::Button("BACK", ImVec2(-1.0f, 42.0f)))
-                    g_showSettings = false;
+                    showSettings = false;
             }
             else
             {
@@ -399,10 +399,10 @@ void EngineImpl::Render()
                 if (ImGui::Button("RESUME", ImVec2(-1.0f, 48.0f)))
                     TogglePause();
                 if (ImGui::Button("SETTINGS", ImVec2(-1.0f, 48.0f)))
-                    g_showSettings = true;
+                    showSettings = true;
                 if (ImGui::Button("MAIN MENU", ImVec2(-1.0f, 48.0f)))
-                    g_showMainMenuNotice = true;
-                if (g_showMainMenuNotice)
+                    showMainMenuNotice = true;
+                if (showMainMenuNotice)
                 {
                     ImGui::Spacing();
                     ImGui::TextWrapped("Main Menu screen is planned for a later engine milestone.");
