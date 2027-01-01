@@ -3,14 +3,16 @@
 #include <imgui.h>
 #include <backends/imgui_impl_win32.h>
 #include <backends/imgui_impl_dx12.h>
+
+// Dear ImGui keeps this backend callback declaration out of the public header
+// for some Win32 compiler configurations.
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 #pragma comment(lib,"d3d12.lib")
 #pragma comment(lib,"dxgi.lib")
 #pragma comment(lib,"d3dcompiler.lib")
 namespace
 {
 EngineImpl *g_engine = nullptr;
-bool g_showSettings = false;
-bool g_showMainMenuNotice = false;
 bool g_imguiInitialized = false;
 
 void SetGameCursorCapture(bool capture)
@@ -32,22 +34,6 @@ void SetGameCursorCapture(bool capture)
     ClipCursor(&rect);
 }
 
-void TogglePause()
-{
-    if (!g_engine)
-        return;
-
-    g_engine->paused = !g_engine->paused;
-    g_engine->firstMouse = true;
-    g_engine->timeStep.Initialize();
-    SetGameCursorCapture(!g_engine->paused);
-    if (!g_engine->paused)
-    {
-        g_showSettings = false;
-        g_showMainMenuNotice = false;
-    }
-}
-
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     if (g_imguiInitialized &&
@@ -56,7 +42,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
     if (msg == WM_KEYDOWN && wp == VK_ESCAPE && !(lp & (1LL << 30)))
     {
-        TogglePause();
+        g_engine->TogglePause();
         return 0;
     }
 
@@ -75,6 +61,20 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProc(hwnd, msg, wp, lp);
 }
 }
+
+void EngineImpl::TogglePause()
+{
+    paused = !paused;
+    firstMouse = true;
+    timeStep.Initialize();
+    SetGameCursorCapture(!paused);
+    if (!paused)
+    {
+        showSettings = false;
+        showMainMenuNotice = false;
+    }
+}
+
 void EngineImpl::InitWindow()
 {
     g_engine = this;
