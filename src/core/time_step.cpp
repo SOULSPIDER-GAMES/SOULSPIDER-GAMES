@@ -8,6 +8,7 @@ struct TimeStep::ClockState
     LARGE_INTEGER lastTime = {};
 };
 
+TimeStep::TimeStep() = default;
 TimeStep::~TimeStep() = default;
 TimeStep::TimeStep(TimeStep &&) noexcept = default;
 TimeStep &TimeStep::operator=(TimeStep &&) noexcept = default;
