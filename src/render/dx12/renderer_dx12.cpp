@@ -230,7 +230,7 @@ void EngineImpl::WaitForGPU()
 void EngineImpl::Render()
 {
     if (resizePending) ResizeSwapChain();
-    if (!clientWidth || !clientHeight) return;
+    if (!clientWidth || !clientHeight || !depthBuffer || !renderTargets[frameIndex]) return;
     RECT clientRect = {};
     GetClientRect(hwnd, &clientRect);
     clientWidth = static_cast<UINT>(clientRect.right - clientRect.left);
@@ -382,7 +382,6 @@ void EngineImpl::Render()
         sceneViewport.left=static_cast<LONG>(left);sceneViewport.top=static_cast<LONG>(top);
         sceneViewport.right=static_cast<LONG>(uiWidth-right);sceneViewport.bottom=static_cast<LONG>(uiHeight-bottom);
         DrawEditorUI(scene,editorPlaying,dpiScale,uiWidth,uiHeight,movementSpeed,cameraPos,cameraFront,cameraUp);
-        SetCursorCaptured(false);
 
         ImGui::Render();
         ID3D12DescriptorHeap *heaps[] = {imguiSrvHeap};
