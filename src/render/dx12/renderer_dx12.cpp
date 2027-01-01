@@ -385,12 +385,9 @@ void EngineImpl::Render()
             {
                 ImGui::TextUnformatted("SETTINGS");
                 ImGui::Spacing();
-                static float mouseSensitivity = 0.08f;
-                static bool showPerformance = false;
                 ImGui::TextUnformatted("Mouse sensitivity");
                 ImGui::SetNextItemWidth(-1.0f);
                 ImGui::SliderFloat("##MouseSensitivity", &mouseSensitivity, 0.01f, 0.30f, "%.2f");
-                ImGui::Checkbox("Show performance overlay", &showPerformance);
                 ImGui::Spacing();
                 if (ImGui::Button("BACK", ImVec2(-1.0f, 42.0f)))
                     g_showSettings = false;
