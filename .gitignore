@@ -1,69 +1,118 @@
-# Prerequisites
-*.d
+# Build outputs
+/build/
+/Build/
+/build-*/
+/cmake-build-*/
+/out/
+/bin/
+/obj/
+/Debug/
+/Release/
+/x64/
+/Win32/
 
-# Compiled Object files
-*.slo
-*.lo
-*.o
-*.obj
-
-# Precompiled Headers
-*.gch
-*.pch
-
-# Linker files
-*.ilk
-
-# Debugger Files
-*.pdb
-
-# Compiled Dynamic libraries
-*.so
-*.dylib
-*.dll
-*.so.*
-
-
-# Fortran module files
-*.mod
-*.smod
-
-# Compiled Static libraries
-*.lai
-*.la
-*.a
-*.lib
-
-# Executables
-*.exe
-*.out
-*.app
-
-# Build directories
-build/
-Build/
-build-*/
-
-# CMake generated files
+# CMake
 CMakeFiles/
 CMakeCache.txt
 cmake_install.cmake
-Makefile
 install_manifest.txt
 compile_commands.json
+CTestTestfile.cmake
+Testing/
+_deps/
+*.cmake.user
+Makefile
+ninja-build/
 
-# Temporary files
-*.tmp
+# Compiled binaries and libraries
+*.o
+*.obj
+*.lo
+*.slo
+*.a
+*.lib
+*.la
+*.lai
+*.dll
+*.so
+*.so.*
+*.dylib
+*.exe
+*.out
+*.app
+*.pdb
+*.ilk
+*.exp
+*.idb
+*.pch
+*.gch
+*.dwo
+*.mod
+*.smod
+
+# IDEs and editors
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.sln.docstates
+*.code-workspace
+
+# Debuggers and profilers
+*.dmp
+*.stackdump
+*.prof
+*.gcda
+*.gcno
+*.gcov
+
+# Logs, caches and temporary files
 *.log
+*.tmp
+*.temp
 *.bak
 *.swp
-
-# vcpkg
-vcpkg_installed/
-
-# debug information files
-*.dwo
-
-# test output & cache
-Testing/
+*.swo
+*.orig
+*.cache
 .cache/
+tmp/
+temp/
+
+# Package managers / dependencies
+vcpkg_installed/
+.vcpkg/
+conanbuild/
+conan/
+.conan/
+!libs/**
+
+# Generated documentation
+/docs/_build/
+site/
+
+# OS files
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Thumbs.db:encryptable
+Desktop.ini
+$RECYCLE.BIN/
+._*
+
+# Environment files and local secrets
+.env
+.env.*
+!.env.example
+!.env.template
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Crash reports
+core
+core.*
