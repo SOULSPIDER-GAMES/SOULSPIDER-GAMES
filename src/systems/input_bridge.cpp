@@ -18,7 +18,7 @@ void EngineImpl::HandleInput(float dt)
             std::sin(glm::radians(pitch)),std::sin(glm::radians(yaw))*std::cos(glm::radians(pitch))));
     }
     lastMouseX=static_cast<float>(p.x);lastMouseY=static_cast<float>(p.y);
-    glm::vec3 right=glm::normalize(glm::cross(cameraFront,cameraUp));
+    glm::vec3 right=glm::normalize(glm::cross(cameraUp,cameraFront));
     float boost=(GetAsyncKeyState(VK_SHIFT)&0x8000)?3.0f:1.0f;
     float speed=8.0f*movementSpeed*boost*dt;
     if(GetAsyncKeyState('W')&0x8000)cameraPos+=speed*cameraFront;
