@@ -8,7 +8,10 @@ FetchContent_Declare(
     GIT_TAG v1.90.9
     GIT_SHALLOW TRUE
 )
-FetchContent_MakeAvailable(dear_imgui)
+FetchContent_GetProperties(dear_imgui)
+if(NOT dear_imgui_POPULATED)
+    FetchContent_Populate(dear_imgui)
+endif()
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_executable(SoulSpiderCore
