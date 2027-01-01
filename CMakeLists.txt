@@ -7,6 +7,7 @@ add_executable(SoulSpiderCore
     src/main.cpp
     src/Engine.cpp
     src/Physics.cpp
+    src/Logger.cpp
 )
 
 include_directories(
