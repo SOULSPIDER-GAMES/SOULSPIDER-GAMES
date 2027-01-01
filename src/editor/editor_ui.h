@@ -2,4 +2,4 @@
 
 class Scene;
 
-void DrawEditorUI(Scene &scene, bool &isPlaying);
+void DrawEditorUI(Scene &scene, bool &isPlaying, float dpiScale);
