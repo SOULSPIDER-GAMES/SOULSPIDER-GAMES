@@ -421,7 +421,8 @@ void EngineImpl::Render()
 
         if (!paused)
         {
-            DrawEditorUI(scene, editorPlaying, dpiScale);
+            DrawEditorUI(scene, editorPlaying, dpiScale,
+                         static_cast<float>(WIDTH), static_cast<float>(HEIGHT));
             SetCursorCaptured(editorPlaying);
         }
 
