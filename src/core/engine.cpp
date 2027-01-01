@@ -45,7 +45,7 @@ void EngineImpl::Init()
     timeStep.Initialize();
 
     Logger::Info("[SoulSpiderCore] Ready!");
-    Logger::Info("[Controls] WASD=move  QE=up/down  Mouse=look  ESC=quit");
+    Logger::Info("[Controls] WASD=move  QE=up/down  Mouse=look  ESC=pause menu");
 }
 
 void EngineImpl::Run()
@@ -64,6 +64,12 @@ void EngineImpl::Run()
 
         if (!running)
             break;
+
+        if (paused)
+        {
+            WaitMessage();
+            continue;
+        }
 
         timeStep.AdvanceFrame();
 
