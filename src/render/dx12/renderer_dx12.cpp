@@ -85,8 +85,8 @@ void EngineImpl::InitDepthBuffer()
 {
     D3D12_RESOURCE_DESC dd = {};
     dd.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
-    dd.Width = WIDTH;
-    dd.Height = HEIGHT;
+    dd.Width = clientWidth;
+    dd.Height = clientHeight;
     dd.DepthOrArraySize = 1;
     dd.MipLevels = 1;
     dd.Format = DXGI_FORMAT_D32_FLOAT;
@@ -228,6 +228,13 @@ void EngineImpl::WaitForGPU()
 }
 void EngineImpl::Render()
 {
+    if (resizePending) ResizeSwapChain();
+    if (!clientWidth || !clientHeight) return;
+    RECT clientRect = {};
+    GetClientRect(hwnd, &clientRect);
+    clientWidth = static_cast<UINT>(clientRect.right - clientRect.left);
+    clientHeight = static_cast<UINT>(clientRect.bottom - clientRect.top);
+
     float bx = physics.GetBoxX();
     float by = physics.GetBoxY();
     float bz = physics.GetBoxZ();
@@ -236,7 +243,7 @@ void EngineImpl::Render()
         cameraPos, cameraPos + cameraFront, cameraUp);
     glm::mat4 proj = glm::perspective(
         glm::radians(60.0f),
-        (float)WIDTH / HEIGHT, 0.1f, 2000.0f);
+        static_cast<float>(clientWidth) / static_cast<float>(clientHeight), 0.1f, 2000.0f);
 
     // --- Begin recording ---
     commandAllocator->Reset();
@@ -262,8 +269,8 @@ void EngineImpl::Render()
     commandList->ClearDepthStencilView(dsv,
                                        D3D12_CLEAR_FLAG_DEPTH, 1.0f, 0, 0, nullptr);
 
-    D3D12_VIEWPORT vp = {0, 0, (float)WIDTH, (float)HEIGHT, 0, 1};
-    D3D12_RECT sc = {0, 0, WIDTH, HEIGHT};
+    D3D12_VIEWPORT vp = {0, 0, static_cast<float>(clientWidth), static_cast<float>(clientHeight), 0, 1};
+    D3D12_RECT sc = {0, 0, static_cast<LONG>(clientWidth), static_cast<LONG>(clientHeight)};
     commandList->RSSetViewports(1, &vp);
     commandList->RSSetScissorRects(1, &sc);
     commandList->SetGraphicsRootSignature(rootSignature);
@@ -367,76 +374,14 @@ void EngineImpl::Render()
         ImGui_ImplWin32_NewFrame();
         ImGui::NewFrame();
 
-        if (paused)
-        {
-            ImDrawList *background = ImGui::GetBackgroundDrawList();
-            background->AddRectFilled(
-                ImVec2(0.0f, 0.0f), ImVec2((float)WIDTH, (float)HEIGHT),
-                IM_COL32(5, 6, 12, 175));
-
-            const ImVec2 panelSize(440.0f, showSettings ? 430.0f : 390.0f);
-            ImGui::SetNextWindowPos(
-                ImVec2(WIDTH * 0.5f, HEIGHT * 0.5f),
-                ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-            ImGui::SetNextWindowSize(panelSize, ImGuiCond_Always);
-            ImGui::Begin("##SoulSpiderPause", nullptr,
-                         ImGuiWindowFlags_NoDecoration |
-                         ImGuiWindowFlags_NoMove |
-                         ImGuiWindowFlags_NoSavedSettings);
-
-            ImGui::Dummy(ImVec2(0.0f, 5.0f));
-            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.78f, 0.65f, 1.0f, 1.0f));
-            ImGui::SetWindowFontScale(1.45f);
-            ImGui::TextUnformatted("SOULSPIDER CORE");
-            ImGui::SetWindowFontScale(1.0f);
-            ImGui::PopStyleColor();
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::Spacing();
-
-            if (showSettings)
-            {
-                ImGui::TextUnformatted("SETTINGS");
-                ImGui::Spacing();
-                ImGui::TextUnformatted("Mouse sensitivity");
-                ImGui::SetNextItemWidth(-1.0f);
-                ImGui::SliderFloat("##MouseSensitivity", &mouseSensitivity, 0.01f, 0.30f, "%.2f");
-                ImGui::Spacing();
-                if (ImGui::Button("BACK", ImVec2(-1.0f, 42.0f)))
-                    showSettings = false;
-            }
-            else
-            {
-                ImGui::TextDisabled("GAME PAUSED");
-                ImGui::Spacing();
-                if (ImGui::Button("RESUME", ImVec2(-1.0f, 48.0f)))
-                    TogglePause();
-                if (ImGui::Button("SETTINGS", ImVec2(-1.0f, 48.0f)))
-                    showSettings = true;
-                if (ImGui::Button("MAIN MENU", ImVec2(-1.0f, 48.0f)))
-                    showMainMenuNotice = true;
-                if (showMainMenuNotice)
-                {
-                    ImGui::Spacing();
-                    ImGui::TextWrapped("Main Menu screen is planned for a later engine milestone.");
-                }
-                ImGui::Spacing();
-                if (ImGui::Button("QUIT GAME", ImVec2(-1.0f, 48.0f)))
-                    PostMessage(hwnd, WM_CLOSE, 0, 0);
-            }
-
-            ImGui::Spacing();
-            ImGui::Separator();
-            ImGui::TextDisabled("ESC  -  Resume / Pause");
-            ImGui::End();
-        }
-
-        if (!paused)
-        {
-            DrawEditorUI(scene, editorPlaying, dpiScale,
-                         static_cast<float>(WIDTH), static_cast<float>(HEIGHT));
-            SetCursorCaptured(editorPlaying);
-        }
+        const float uiWidth=static_cast<float>(clientWidth),uiHeight=static_cast<float>(clientHeight);
+        const float left=(std::min)(238.0f*dpiScale,uiWidth*0.25f);
+        const float right=(std::min)(286.0f*dpiScale,uiWidth*0.28f);
+        const float top=68.0f*dpiScale,bottom=142.0f*dpiScale;
+        sceneViewport.left=static_cast<LONG>(left);sceneViewport.top=static_cast<LONG>(top);
+        sceneViewport.right=static_cast<LONG>(uiWidth-right);sceneViewport.bottom=static_cast<LONG>(uiHeight-bottom);
+        DrawEditorUI(scene,editorPlaying,dpiScale,uiWidth,uiHeight,movementSpeed,cameraPos,cameraFront,cameraUp);
+        SetCursorCaptured(false);
 
         ImGui::Render();
         ID3D12DescriptorHeap *heaps[] = {imguiSrvHeap};
