@@ -1,5 +1,8 @@
 #include "dx12_backend.h"
 #include "../../core/log.h"
+#include <imgui.h>
+#include <backends/imgui_impl_win32.h>
+#include <backends/imgui_impl_dx12.h>
 #include <cstring>
 #include <string>
 #include <glm/gtc/type_ptr.hpp>
@@ -342,6 +345,87 @@ void EngineImpl::Render()
     commandList->IASetVertexBuffers(0, 1, &cubeVBView);
     commandList->IASetIndexBuffer(&cubeIBView);
     commandList->DrawIndexedInstanced(36, 1, 0, 0, 0);
+
+
+    // ---- DEAR IMGUI OVERLAY ----
+    if (imguiSrvHeap)
+    {
+        ImGui_ImplDX12_NewFrame();
+        ImGui_ImplWin32_NewFrame();
+        ImGui::NewFrame();
+
+        if (paused)
+        {
+            ImDrawList *background = ImGui::GetBackgroundDrawList();
+            background->AddRectFilled(
+                ImVec2(0.0f, 0.0f), ImVec2((float)WIDTH, (float)HEIGHT),
+                IM_COL32(5, 6, 12, 175));
+
+            const ImVec2 panelSize(440.0f, g_showSettings ? 430.0f : 390.0f);
+            ImGui::SetNextWindowPos(
+                ImVec2(WIDTH * 0.5f, HEIGHT * 0.5f),
+                ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+            ImGui::SetNextWindowSize(panelSize, ImGuiCond_Always);
+            ImGui::Begin("##SoulSpiderPause", nullptr,
+                         ImGuiWindowFlags_NoDecoration |
+                         ImGuiWindowFlags_NoMove |
+                         ImGuiWindowFlags_NoSavedSettings);
+
+            ImGui::Dummy(ImVec2(0.0f, 5.0f));
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.78f, 0.65f, 1.0f, 1.0f));
+            ImGui::SetWindowFontScale(1.45f);
+            ImGui::TextUnformatted("SOULSPIDER CORE");
+            ImGui::SetWindowFontScale(1.0f);
+            ImGui::PopStyleColor();
+            ImGui::Spacing();
+            ImGui::Separator();
+            ImGui::Spacing();
+
+            if (g_showSettings)
+            {
+                ImGui::TextUnformatted("SETTINGS");
+                ImGui::Spacing();
+                static float mouseSensitivity = 0.08f;
+                static bool showPerformance = false;
+                ImGui::TextUnformatted("Mouse sensitivity");
+                ImGui::SetNextItemWidth(-1.0f);
+                ImGui::SliderFloat("##MouseSensitivity", &mouseSensitivity, 0.01f, 0.30f, "%.2f");
+                ImGui::Checkbox("Show performance overlay", &showPerformance);
+                ImGui::Spacing();
+                if (ImGui::Button("BACK", ImVec2(-1.0f, 42.0f)))
+                    g_showSettings = false;
+            }
+            else
+            {
+                ImGui::TextDisabled("GAME PAUSED");
+                ImGui::Spacing();
+                if (ImGui::Button("RESUME", ImVec2(-1.0f, 48.0f)))
+                    TogglePause();
+                if (ImGui::Button("SETTINGS", ImVec2(-1.0f, 48.0f)))
+                    g_showSettings = true;
+                if (ImGui::Button("MAIN MENU", ImVec2(-1.0f, 48.0f)))
+                    g_showMainMenuNotice = true;
+                if (g_showMainMenuNotice)
+                {
+                    ImGui::Spacing();
+                    ImGui::TextWrapped("Main Menu screen is planned for a later engine milestone.");
+                }
+                ImGui::Spacing();
+                if (ImGui::Button("QUIT GAME", ImVec2(-1.0f, 48.0f)))
+                    PostMessage(hwnd, WM_CLOSE, 0, 0);
+            }
+
+            ImGui::Spacing();
+            ImGui::Separator();
+            ImGui::TextDisabled("ESC  -  Resume / Pause");
+            ImGui::End();
+        }
+
+        ImGui::Render();
+        ID3D12DescriptorHeap *heaps[] = {imguiSrvHeap};
+        commandList->SetDescriptorHeaps(1, heaps);
+        ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), commandList);
+    }
 
     // ---- PRESENT ----
     barrier.Transition.StateBefore = D3D12_RESOURCE_STATE_RENDER_TARGET;
