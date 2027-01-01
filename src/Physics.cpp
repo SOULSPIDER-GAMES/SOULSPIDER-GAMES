@@ -1,5 +1,5 @@
 #include "Physics.h"
-#include <iostream>
+#include "Logger.h"
 
 void Physics::Init()
 {
@@ -33,7 +33,7 @@ void Physics::Init()
     box = new btRigidBody(bi);
     world->addRigidBody(box);
 
-    std::cout << "[Physics] Ready\n";
+    Logger::Info("[Physics] Ready");
 }
 
 void Physics::Step(float deltaTime)

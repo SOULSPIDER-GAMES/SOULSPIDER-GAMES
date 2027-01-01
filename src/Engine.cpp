@@ -1,5 +1,5 @@
 #include "Engine.h"
-#include <iostream>
+#include "Logger.h"
 #include <cstring>
 #include <glm/gtc/type_ptr.hpp>
 
@@ -104,6 +104,7 @@ bool Engine::UploadBuffer(const void *data, UINT size,
 // -------------------------------------------------------
 void Engine::Init()
 {
+    Logger::Initialize("logs/SoulSpiderCore.log");
     InitWindow();
     InitDX12();
     InitDepthBuffer();
@@ -114,9 +115,8 @@ void Engine::Init()
     physics.Init();
     QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&lastTime);
-    std::cout << "[SoulSpiderCore] Ready!\n";
-    std::cout << "[Controls] WASD=move  QE=up/down"
-                 "  Mouse=look  ESC=quit\n";
+    Logger::Info("[SoulSpiderCore] Ready!");
+    Logger::Info("[Controls] WASD=move  QE=up/down  Mouse=look  ESC=quit");
 }
 
 // -------------------------------------------------------
@@ -203,7 +203,7 @@ void Engine::InitDX12()
     device->CreateFence(0, D3D12_FENCE_FLAG_NONE,
                         IID_PPV_ARGS(&fence));
     fenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
-    std::cout << "[DX12] Device ready\n";
+    Logger::Info("[DX12] Device ready");
 }
 
 // -------------------------------------------------------
@@ -239,7 +239,7 @@ void Engine::InitDepthBuffer()
     device->CreateDepthStencilView(depthBuffer, &dsvDesc,
                                    dsvHeap->GetCPUDescriptorHandleForHeapStart());
 
-    std::cout << "[DX12] Depth buffer ready\n";
+    Logger::Info("[DX12] Depth buffer ready");
 }
 
 // -------------------------------------------------------
@@ -273,8 +273,8 @@ void Engine::InitShaders()
                "VSMain", "vs_5_0", 0, 0, &vs, &err);
     if (err)
     {
-        std::cout << "[Shader Error] "
-                  << (char *)err->GetBufferPointer() << "\n";
+        Logger::Error(std::string("[Shader Error] ") +
+                      static_cast<const char *>(err->GetBufferPointer()));
         err->Release();
     }
     D3DCompile(shaderSource, strlen(shaderSource),
@@ -325,7 +325,7 @@ void Engine::InitShaders()
     device->CreateGraphicsPipelineState(&pd,
                                         IID_PPV_ARGS(&skyboxPSO));
 
-    std::cout << "[DX12] Shaders ready\n";
+    Logger::Info("[DX12] Shaders ready");
 }
 
 // -------------------------------------------------------
@@ -607,7 +607,7 @@ void Engine::InitCubeGeometry()
     cubeIBView.Format = DXGI_FORMAT_R16_UINT;
     cubeIBView.SizeInBytes = sizeof(idx);
 
-    std::cout << "[Engine] Cube ready\n";
+    Logger::Info("[Engine] Cube ready");
 }
 
 // -------------------------------------------------------
@@ -891,7 +891,7 @@ void Engine::InitSkyboxGeometry()
     skyIBView.Format = DXGI_FORMAT_R16_UINT;
     skyIBView.SizeInBytes = sizeof(idx);
 
-    std::cout << "[Engine] Skybox ready\n";
+    Logger::Info("[Engine] Skybox ready");
 }
 
 // -------------------------------------------------------
@@ -1155,5 +1155,6 @@ void Engine::Shutdown()
     ShowCursor(TRUE);
     ClipCursor(nullptr);
     physics.Shutdown();
-    std::cout << "[SoulSpiderCore] Clean shutdown\n";
+    Logger::Info("[SoulSpiderCore] Clean shutdown");
+    Logger::Shutdown();
 }
