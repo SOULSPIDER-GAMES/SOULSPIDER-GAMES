@@ -13,6 +13,7 @@
 #include "../../Physics.h"
 #include "../../core/engine_config.h"
 #include "../../core/time_step.h"
+#include "../../scene/scene.h"
 
 struct SceneConstants
 {
@@ -73,6 +74,9 @@ struct EngineImpl
     float lastMouseY = HEIGHT / 2.0f;
     bool firstMouse = true;
     float mouseSensitivity = 0.08f;
+
+    Scene scene;
+    bool editorPlaying = false;
 
     Physics physics;
     TimeStep timeStep;
