@@ -3,7 +3,19 @@
 #pragma comment(lib,"d3d12.lib")
 #pragma comment(lib,"dxgi.lib")
 #pragma comment(lib,"d3dcompiler.lib")
-static LRESULT CALLBACK WindowProc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp){if(msg==WM_DESTROY||msg==WM_CLOSE){PostQuitMessage(0);return 0;}return DefWindowProc(hwnd,msg,wp,lp);}
+static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    // Escape is intentionally ignored; it must not terminate the engine.
+    if (msg == WM_KEYDOWN && wp == VK_ESCAPE)
+        return 0;
+
+    if (msg == WM_DESTROY || msg == WM_CLOSE)
+    {
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProc(hwnd, msg, wp, lp);
+}
 void EngineImpl::InitWindow()
 {
     hInstance = GetModuleHandle(nullptr);
