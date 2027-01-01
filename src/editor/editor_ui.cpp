@@ -72,7 +72,7 @@ void PickViewportObject(Scene &scene,const ImVec2 &mouse,float w,float h,const g
     float nx=2.0f*mouse.x/w-1.0f,ny=1.0f-2.0f*mouse.y/h;
     glm::mat4 p=glm::perspective(glm::radians(60.0f),w/h,0.1f,2000.0f);
     glm::mat4 v=glm::lookAt(pos,pos+front,up),inv=glm::inverse(p*v);
-    glm::vec4 a=inv*glm::vec4(nx,ny,0,1),b=inv*glm::vec4(nx,ny,1,1);
+    glm::vec4 a=inv*glm::vec4(nx,ny,-1,1),b=inv*glm::vec4(nx,ny,1,1);
     a/=a.w;b/=b.w;glm::vec3 origin(a),dir=glm::normalize(glm::vec3(b-a));
     float nearest=(std::numeric_limits<float>::max)();std::uint64_t id=0;
     for(const GameObject &o:scene.GetObjects()) {
