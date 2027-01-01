@@ -19,6 +19,8 @@ add_executable(SoulSpiderCore
  src/core/engine.cpp
  src/core/time_step.cpp
  src/core/log.cpp
+ src/scene/scene.cpp
+ src/editor/editor_ui.cpp
  src/render/dx12/dx12_backend.cpp
  src/render/dx12/renderer_dx12.cpp
  src/render/dx12/geometry_dx12.cpp

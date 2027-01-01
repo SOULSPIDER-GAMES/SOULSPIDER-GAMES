@@ -1,5 +1,6 @@
 #include "dx12_backend.h"
 #include "../../core/log.h"
+#include "../../editor/editor_ui.h"
 #include <imgui.h>
 #include <backends/imgui_impl_win32.h>
 #include <backends/imgui_impl_dx12.h>
@@ -417,6 +418,9 @@ void EngineImpl::Render()
             ImGui::TextDisabled("ESC  -  Resume / Pause");
             ImGui::End();
         }
+
+        if (!paused)
+            DrawEditorUI(scene, editorPlaying);
 
         ImGui::Render();
         ID3D12DescriptorHeap *heaps[] = {imguiSrvHeap};
