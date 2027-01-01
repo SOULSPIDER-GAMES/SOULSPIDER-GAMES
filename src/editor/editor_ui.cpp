@@ -4,6 +4,7 @@
 
 #include <imgui.h>
 #include <glm/gtc/type_ptr.hpp>
+#include <cmath>
 
 namespace
 {
@@ -27,7 +28,7 @@ void CreateObjectButton(const char *label, const char *name,
 }
 }
 
-void DrawEditorUI(Scene &scene, bool &isPlaying)
+void DrawEditorUI(Scene &scene, bool &isPlaying, float dpiScale)
 {
     ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(250.0f, 500.0f), ImGuiCond_FirstUseEver);
@@ -120,6 +121,39 @@ void DrawEditorUI(Scene &scene, bool &isPlaying)
         }
         ImGui::SameLine();
         ImGui::TextDisabled(isPlaying ? "PLAYING" : "EDIT MODE");
+    }
+    ImGui::End();
+
+    // ImGui mouse coordinates are relative to the client area. Convert them
+    // to framebuffer pixels so the readout remains correct under DPI scaling.
+    const ImGuiIO &io = ImGui::GetIO();
+    const bool mouseValid = std::isfinite(io.MousePos.x) &&
+                            std::isfinite(io.MousePos.y) &&
+                            io.MousePos.x >= 0.0f && io.MousePos.y >= 0.0f;
+    const float scaleX = io.DisplayFramebufferScale.x > 0.0f
+        ? io.DisplayFramebufferScale.x : 1.0f;
+    const float scaleY = io.DisplayFramebufferScale.y > 0.0f
+        ? io.DisplayFramebufferScale.y : 1.0f;
+
+    ImGui::SetNextWindowPos(ImVec2(0.0f, io.DisplaySize.y - 28.0f),
+                            ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(io.DisplaySize.x, 28.0f),
+                             ImGuiCond_Always);
+    if (ImGui::Begin("##EditorStatusBar", nullptr,
+        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollbar |
+        ImGuiWindowFlags_NoScrollWithMouse))
+    {
+        if (mouseValid)
+            ImGui::Text("Mouse: %.0f, %.0f px",
+                io.MousePos.x * scaleX, io.MousePos.y * scaleY);
+        else
+            ImGui::TextDisabled("Mouse: outside window");
+
+        ImGui::SameLine();
+        ImGui::TextDisabled("| UI scale: %.0f%%", dpiScale * 100.0f);
+        ImGui::SameLine();
+        ImGui::TextDisabled("| Client / framebuffer coordinates");
     }
     ImGui::End();
 }
