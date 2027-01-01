@@ -105,19 +105,6 @@ void EngineImpl::SetCursorCaptured(bool capture)
     }
 }
 
-void EngineImpl::TogglePause()
-{
-    paused = !paused;
-    firstMouse = true;
-    timeStep.Initialize();
-    SetCursorCaptured(!paused && editorPlaying);
-    if (!paused)
-    {
-        showSettings = false;
-        showMainMenuNotice = false;
-    }
-}
-
 void EngineImpl::InitWindow()
 {
     g_engine = this;
