@@ -9,7 +9,7 @@ inline constexpr int MAX_FIXED_STEPS = 8;
 class TimeStep
 {
 public:
-    TimeStep() = default;
+    TimeStep();
     ~TimeStep();
 
     TimeStep(const TimeStep &) = delete;
