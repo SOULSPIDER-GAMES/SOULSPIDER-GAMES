@@ -304,48 +304,60 @@ void EngineImpl::Render()
     commandList->IASetIndexBuffer(&skyIBView);
     commandList->DrawIndexedInstanced(36, 1, 0, 0, 0);
 
-    // ---- DRAW CUBE (lit) ----
+    // ---- DRAW SCENE MESH OBJECTS ----
+    // The editor Scene is now the source of truth for visible mesh transforms.
     commandList->SetPipelineState(pipelineState);
     cb.isSkybox = 0;
+    cb.ambient[0] = 0.2f;
+    cb.ambient[1] = 0.2f;
+    cb.ambient[2] = 0.25f;
 
-    glm::mat4 cubeModel = glm::translate(
-        glm::mat4(1.0f), glm::vec3(bx, by, bz));
-    glm::mat4 cubeMVP = glm::transpose(proj * view * cubeModel);
-    memcpy(cb.mvp, glm::value_ptr(cubeMVP), 64);
-    memcpy(cb.model, glm::value_ptr(cubeModel), 64);
-    memcpy(cbData, &cb, sizeof(cb));
-
-    commandList->SetGraphicsRootConstantBufferView(
-        0, constantBuffer->GetGPUVirtualAddress());
     commandList->IASetVertexBuffers(0, 1, &cubeVBView);
     commandList->IASetIndexBuffer(&cubeIBView);
-    commandList->DrawIndexedInstanced(36, 1, 0, 0, 0);
-
-    // ---- DRAW GROUND PLANE (lit) ----
-    glm::mat4 groundModel =
-        glm::translate(
-            glm::mat4(1.0f),
-            glm::vec3(0.0f, -0.5f, 0.0f));
-
-    groundModel =
-        glm::scale(
-            groundModel,
-            glm::vec3(200.0f, 1.0f, 200.0f));
-    glm::mat4 groundMVP = glm::transpose(proj * view * groundModel);
-    memcpy(cb.mvp, glm::value_ptr(groundMVP), 64);
-    memcpy(cb.model, glm::value_ptr(groundModel), 64);
-
-    // Green ground color — override via tint in cb
-    cb.ambient[0] = 0.15f;
-    cb.ambient[1] = 0.3f;
-    cb.ambient[2] = 0.1f;
-    memcpy(cbData, &cb, sizeof(cb));
-
     commandList->SetGraphicsRootConstantBufferView(
         0, constantBuffer->GetGPUVirtualAddress());
-    commandList->IASetVertexBuffers(0, 1, &cubeVBView);
-    commandList->IASetIndexBuffer(&cubeIBView);
-    commandList->DrawIndexedInstanced(36, 1, 0, 0, 0);
+
+    for (const GameObject &object : scene.GetObjects())
+    {
+        if (!object.active || object.type != SceneObjectType::Mesh)
+            continue;
+
+        glm::vec3 position = object.transform.position;
+        // Keep the existing physics demo connected to the Cube while playing.
+        if (editorPlaying && object.name == "Cube")
+            position = glm::vec3(bx, by, bz);
+
+        glm::mat4 model(1.0f);
+        model = glm::translate(model, position);
+        model = glm::rotate(model, glm::radians(object.transform.rotation.x),
+                            glm::vec3(1.0f, 0.0f, 0.0f));
+        model = glm::rotate(model, glm::radians(object.transform.rotation.y),
+                            glm::vec3(0.0f, 1.0f, 0.0f));
+        model = glm::rotate(model, glm::radians(object.transform.rotation.z),
+                            glm::vec3(0.0f, 0.0f, 1.0f));
+        model = glm::scale(model, object.transform.scale);
+
+        glm::mat4 mvp = glm::transpose(proj * view * model);
+        glm::mat4 shaderModel = glm::transpose(model);
+        memcpy(cb.mvp, glm::value_ptr(mvp), 64);
+        memcpy(cb.model, glm::value_ptr(shaderModel), 64);
+
+        // Ground keeps a green ambient tint; regular meshes use neutral lighting.
+        if (object.name == "Ground")
+        {
+            cb.ambient[0] = 0.15f;
+            cb.ambient[1] = 0.3f;
+            cb.ambient[2] = 0.1f;
+        }
+        else
+        {
+            cb.ambient[0] = 0.2f;
+            cb.ambient[1] = 0.2f;
+            cb.ambient[2] = 0.25f;
+        }
+        memcpy(cbData, &cb, sizeof(cb));
+        commandList->DrawIndexedInstanced(36, 1, 0, 0, 0);
+    }
 
 
     // ---- DEAR IMGUI OVERLAY ----
