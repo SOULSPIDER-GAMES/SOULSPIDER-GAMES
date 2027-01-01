@@ -31,7 +31,6 @@ struct EngineImpl
     HWND hwnd = nullptr;
     HINSTANCE hInstance = nullptr;
     bool running = true;
-    bool cursorCaptured = false;
     float dpiScale = 1.0f;
     UINT clientWidth = WIDTH;
     UINT clientHeight = HEIGHT;
@@ -88,7 +87,6 @@ struct EngineImpl
     void Init();
     void Run();
     void Shutdown();
-    void SetCursorCaptured(bool capture);
     void InitWindow();
     void InitDX12();
     void InitImGui();
