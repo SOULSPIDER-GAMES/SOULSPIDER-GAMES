@@ -1,20 +1,17 @@
 #include "dx12_backend.h"
 #include "../../core/log.h"
+#include <imgui.h>
+#include <backends/imgui_impl_win32.h>
+#include <backends/imgui_impl_dx12.h>
 #pragma comment(lib,"d3d12.lib")
 #pragma comment(lib,"dxgi.lib")
 #pragma comment(lib,"d3dcompiler.lib")
 namespace
 {
-constexpr int ID_PAUSE_RESUME = 1001;
-constexpr int ID_PAUSE_SETTINGS = 1002;
-constexpr int ID_PAUSE_MAIN_MENU = 1003;
-constexpr int ID_PAUSE_QUIT = 1004;
-
-constexpr const char *PAUSE_MENU_CLASS = "SoulSpiderCorePauseMenu";
-
 EngineImpl *g_engine = nullptr;
-HWND g_pauseMenu = nullptr;
-HBRUSH g_pauseMenuBrush = CreateSolidBrush(RGB(25, 27, 39));
+bool g_showSettings = false;
+bool g_showMainMenuNotice = false;
+bool g_imguiInitialized = false;
 
 void SetGameCursorCapture(bool capture)
 {
@@ -35,189 +32,36 @@ void SetGameCursorCapture(bool capture)
     ClipCursor(&rect);
 }
 
-void ResumeFromPause(HWND menu)
+void TogglePause()
 {
-    HWND engineWindow = g_engine ? g_engine->hwnd : nullptr;
-
-    if (g_engine)
-    {
-        g_engine->paused = false;
-        g_engine->firstMouse = true;
-        g_engine->timeStep.Initialize();
-    }
-
-    if (menu && IsWindow(menu))
-        DestroyWindow(menu);
-    g_pauseMenu = nullptr;
-
-    if (g_engine && engineWindow)
-    {
-        EnableWindow(engineWindow, TRUE);
-        SetGameCursorCapture(true);
-        SetForegroundWindow(engineWindow);
-    }
-}
-
-LRESULT CALLBACK PauseMenuProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
-{
-    switch (msg)
-    {
-    case WM_CREATE:
-        CreateWindowEx(0, "STATIC", "SOULSPIDER CORE",
-                       WS_CHILD | WS_VISIBLE | SS_CENTER,
-                       30, 28, 340, 32, hwnd, nullptr,
-                       GetModuleHandle(nullptr), nullptr);
-        CreateWindowEx(0, "STATIC", "GAME PAUSED",
-                       WS_CHILD | WS_VISIBLE | SS_CENTER,
-                       30, 65, 340, 28, hwnd, nullptr,
-                       GetModuleHandle(nullptr), nullptr);
-
-        CreateWindowEx(0, "BUTTON", "Resume",
-                       WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                       100, 115, 200, 38, hwnd,
-                       reinterpret_cast<HMENU>(ID_PAUSE_RESUME),
-                       GetModuleHandle(nullptr), nullptr);
-        CreateWindowEx(0, "BUTTON", "Settings",
-                       WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                       100, 163, 200, 38, hwnd,
-                       reinterpret_cast<HMENU>(ID_PAUSE_SETTINGS),
-                       GetModuleHandle(nullptr), nullptr);
-        CreateWindowEx(0, "BUTTON", "Main Menu",
-                       WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                       100, 211, 200, 38, hwnd,
-                       reinterpret_cast<HMENU>(ID_PAUSE_MAIN_MENU),
-                       GetModuleHandle(nullptr), nullptr);
-        CreateWindowEx(0, "BUTTON", "Quit Game",
-                       WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-                       100, 259, 200, 38, hwnd,
-                       reinterpret_cast<HMENU>(ID_PAUSE_QUIT),
-                       GetModuleHandle(nullptr), nullptr);
-        return 0;
-
-    case WM_COMMAND:
-        switch (LOWORD(wp))
-        {
-        case ID_PAUSE_RESUME:
-            ResumeFromPause(hwnd);
-            return 0;
-        case ID_PAUSE_SETTINGS:
-            MessageBox(hwnd, "Settings menu is not implemented yet.",
-                       "SoulSpiderCore", MB_OK | MB_ICONINFORMATION);
-            return 0;
-        case ID_PAUSE_MAIN_MENU:
-            MessageBox(hwnd, "Main Menu is not implemented yet.",
-                       "SoulSpiderCore", MB_OK | MB_ICONINFORMATION);
-            return 0;
-        case ID_PAUSE_QUIT:
-        {
-            HWND engineWindow = g_engine ? g_engine->hwnd : nullptr;
-            ResumeFromPause(hwnd);
-            if (engineWindow)
-                PostMessage(engineWindow, WM_CLOSE, 0, 0);
-            return 0;
-        }
-        }
-        break;
-
-    case WM_KEYDOWN:
-        if (wp == VK_ESCAPE)
-        {
-            ResumeFromPause(hwnd);
-            return 0;
-        }
-        break;
-
-    case WM_CTLCOLORSTATIC:
-    {
-        HDC dc = reinterpret_cast<HDC>(wp);
-        SetTextColor(dc, RGB(240, 242, 248));
-        SetBkMode(dc, TRANSPARENT);
-        return reinterpret_cast<LRESULT>(g_pauseMenuBrush);
-    }
-
-    case WM_ERASEBKGND:
-    {
-        RECT rect = {};
-        GetClientRect(hwnd, &rect);
-        FillRect(reinterpret_cast<HDC>(wp), &rect, g_pauseMenuBrush);
-        return 1;
-    }
-
-    case WM_CLOSE:
-        ResumeFromPause(hwnd);
-        return 0;
-
-    case WM_DESTROY:
-        if (g_pauseMenu == hwnd)
-            g_pauseMenu = nullptr;
-        return 0;
-    }
-
-    return DefWindowProc(hwnd, msg, wp, lp);
-}
-
-void OpenPauseMenu()
-{
-    if (!g_engine || g_engine->paused || g_pauseMenu)
+    if (!g_engine)
         return;
 
-    g_engine->paused = true;
-    SetGameCursorCapture(false);
-
-    WNDCLASSEX wc = {};
-    wc.cbSize = sizeof(wc);
-    wc.lpfnWndProc = PauseMenuProc;
-    wc.hInstance = GetModuleHandle(nullptr);
-    wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
-    wc.hbrBackground = g_pauseMenuBrush;
-    wc.lpszClassName = PAUSE_MENU_CLASS;
-
-    if (!RegisterClassEx(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+    g_engine->paused = !g_engine->paused;
+    g_engine->firstMouse = true;
+    g_engine->timeStep.Initialize();
+    SetGameCursorCapture(!g_engine->paused);
+    if (!g_engine->paused)
     {
-        g_engine->paused = false;
-        SetGameCursorCapture(true);
-        return;
+        g_showSettings = false;
+        g_showMainMenuNotice = false;
     }
-
-    RECT ownerRect = {};
-    GetWindowRect(g_engine->hwnd, &ownerRect);
-    const int width = 400;
-    const int height = 350;
-    const int x = ownerRect.left + ((ownerRect.right - ownerRect.left) - width) / 2;
-    const int y = ownerRect.top + ((ownerRect.bottom - ownerRect.top) - height) / 2;
-
-    EnableWindow(g_engine->hwnd, FALSE);
-    g_pauseMenu = CreateWindowEx(
-        WS_EX_TOPMOST, PAUSE_MENU_CLASS, "SoulSpiderCore - Paused",
-        WS_POPUP | WS_CAPTION | WS_SYSMENU,
-        x, y, width, height, g_engine->hwnd, nullptr,
-        GetModuleHandle(nullptr), nullptr);
-
-    if (!g_pauseMenu)
-    {
-        EnableWindow(g_engine->hwnd, TRUE);
-        g_engine->paused = false;
-        SetGameCursorCapture(true);
-        return;
-    }
-
-    ShowWindow(g_pauseMenu, SW_SHOW);
-    UpdateWindow(g_pauseMenu);
-    SetForegroundWindow(g_pauseMenu);
 }
 
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
-    if (msg == WM_KEYDOWN && wp == VK_ESCAPE)
+    if (g_imguiInitialized &&
+        ImGui_ImplWin32_WndProcHandler(hwnd, msg, wp, lp))
+        return 1;
+
+    if (msg == WM_KEYDOWN && wp == VK_ESCAPE && !(lp & (1LL << 30)))
     {
-        OpenPauseMenu();
+        TogglePause();
         return 0;
     }
 
     if (msg == WM_CLOSE)
     {
-        if (g_pauseMenu)
-            DestroyWindow(g_pauseMenu);
         DestroyWindow(hwnd);
         return 0;
     }
@@ -314,4 +158,81 @@ void EngineImpl::InitDX12()
                         IID_PPV_ARGS(&fence));
     fenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
     Logger::Info("[DX12] Device ready");
+}
+
+void EngineImpl::InitImGui()
+{
+    D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
+    heapDesc.NumDescriptors = 1;
+    heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+    heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+
+    if (FAILED(device->CreateDescriptorHeap(
+            &heapDesc, IID_PPV_ARGS(&imguiSrvHeap))))
+    {
+        Logger::Error("[ImGui] Failed to create shader-visible descriptor heap");
+        return;
+    }
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO &io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+    io.IniFilename = nullptr;
+
+    ImGui::StyleColorsDark();
+    ImGuiStyle &style = ImGui::GetStyle();
+    style.WindowRounding = 12.0f;
+    style.ChildRounding = 10.0f;
+    style.FrameRounding = 7.0f;
+    style.PopupRounding = 8.0f;
+    style.ScrollbarRounding = 8.0f;
+    style.GrabRounding = 7.0f;
+    style.WindowBorderSize = 0.0f;
+    style.FrameBorderSize = 0.0f;
+    style.ItemSpacing = ImVec2(10.0f, 12.0f);
+    style.WindowPadding = ImVec2(24.0f, 24.0f);
+    style.Colors[ImGuiCol_WindowBg] = ImVec4(0.055f, 0.060f, 0.090f, 0.98f);
+    style.Colors[ImGuiCol_Border] = ImVec4(0.35f, 0.22f, 0.75f, 0.55f);
+    style.Colors[ImGuiCol_Button] = ImVec4(0.25f, 0.16f, 0.52f, 1.0f);
+    style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.38f, 0.25f, 0.72f, 1.0f);
+    style.Colors[ImGuiCol_ButtonActive] = ImVec4(0.48f, 0.32f, 0.82f, 1.0f);
+    style.Colors[ImGuiCol_FrameBg] = ImVec4(0.12f, 0.12f, 0.18f, 1.0f);
+    style.Colors[ImGuiCol_CheckMark] = ImVec4(0.72f, 0.56f, 1.0f, 1.0f);
+    style.Colors[ImGuiCol_SliderGrab] = ImVec4(0.58f, 0.40f, 0.95f, 1.0f);
+    style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.72f, 0.56f, 1.0f, 1.0f);
+
+    D3D12_CPU_DESCRIPTOR_HANDLE cpu = imguiSrvHeap->GetCPUDescriptorHandleForHeapStart();
+    D3D12_GPU_DESCRIPTOR_HANDLE gpu = imguiSrvHeap->GetGPUDescriptorHandleForHeapStart();
+
+    if (!ImGui_ImplWin32_Init(hwnd) ||
+        !ImGui_ImplDX12_Init(device, FRAME_COUNT, DXGI_FORMAT_R8G8B8A8_UNORM,
+                             imguiSrvHeap, cpu, gpu))
+    {
+        Logger::Error("[ImGui] Backend initialization failed");
+        ImGui::DestroyContext();
+        imguiSrvHeap->Release();
+        imguiSrvHeap = nullptr;
+        return;
+    }
+
+    g_imguiInitialized = true;
+    Logger::Info("[ImGui] Dear ImGui + Win32 + DirectX 12 ready");
+}
+
+void EngineImpl::ShutdownImGui()
+{
+    if (g_imguiInitialized)
+    {
+        ImGui_ImplDX12_Shutdown();
+        ImGui_ImplWin32_Shutdown();
+        ImGui::DestroyContext();
+        g_imguiInitialized = false;
+    }
+
+    if (imguiSrvHeap)
+    {
+        imguiSrvHeap->Release();
+        imguiSrvHeap = nullptr;
+    }
 }

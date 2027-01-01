@@ -36,6 +36,7 @@ void EngineImpl::Init()
     Logger::Initialize("logs/SoulSpiderCore.log");
     InitWindow();
     InitDX12();
+    InitImGui();
     InitDepthBuffer();
     InitShaders();
     InitCubeGeometry();
@@ -67,7 +68,8 @@ void EngineImpl::Run()
 
         if (paused)
         {
-            WaitMessage();
+            Render();
+            MsgWaitForMultipleObjects(0, nullptr, FALSE, 16, QS_ALLINPUT);
             continue;
         }
 
@@ -94,6 +96,7 @@ void EngineImpl::Run()
 void EngineImpl::Shutdown()
 {
     WaitForGPU();
+    ShutdownImGui();
     ShowCursor(TRUE);
     ClipCursor(nullptr);
     physics.Shutdown();

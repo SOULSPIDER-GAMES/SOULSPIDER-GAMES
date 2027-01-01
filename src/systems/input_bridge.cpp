@@ -29,8 +29,8 @@ void EngineImpl::HandleInput(float dt)
         lastMouseY = (float)mp.y;
         firstMouse = false;
     }
-    float dx = ((float)mp.x - lastMouseX) * 0.08f;
-    float dy = (lastMouseY - (float)mp.y) * 0.08f;
+    float dx = ((float)mp.x - lastMouseX) * mouseSensitivity;
+    float dy = (lastMouseY - (float)mp.y) * mouseSensitivity;
     yaw += dx;
     pitch = glm::clamp(pitch + dy, -89.0f, 89.0f);
 
