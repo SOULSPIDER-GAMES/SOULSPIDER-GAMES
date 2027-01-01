@@ -4,10 +4,17 @@
 
 #include <imgui.h>
 #include <glm/gtc/type_ptr.hpp>
+#include <algorithm>
 #include <cmath>
+#include <string>
 
 namespace
 {
+const ImGuiWindowFlags kPanelFlags =
+    ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+    ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+    ImGuiWindowFlags_NoSavedSettings;
+
 const char *ObjectTypeName(SceneObjectType type)
 {
     switch (type)
@@ -20,144 +27,257 @@ const char *ObjectTypeName(SceneObjectType type)
     }
 }
 
-void CreateObjectButton(const char *label, const char *name,
-                        SceneObjectType type, Scene &scene)
+void PanelHeader(const char *title, const char *subtitle = nullptr)
 {
-    if (ImGui::Button(label))
-        scene.CreateObject(name, type);
+    ImGui::TextUnformatted(title);
+    if (subtitle)
+    {
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", subtitle);
+    }
+    ImGui::Separator();
+}
+
+void DrawHierarchy(Scene &scene)
+{
+    PanelHeader("HIERARCHY", "Scene");
+    if (ImGui::Button("+ Create", ImVec2(-1.0f, 27.0f)))
+        ImGui::OpenPopup("CreateObjectMenu");
+
+    if (ImGui::BeginPopup("CreateObjectMenu"))
+    {
+        if (ImGui::MenuItem("Empty GameObject"))
+            scene.CreateObject("GameObject", SceneObjectType::Empty);
+        if (ImGui::MenuItem("Cube"))
+            scene.CreateObject("Cube", SceneObjectType::Mesh);
+        if (ImGui::MenuItem("Camera"))
+            scene.CreateObject("Camera", SceneObjectType::Camera);
+        if (ImGui::MenuItem("Directional Light"))
+            scene.CreateObject("Directional Light", SceneObjectType::DirectionalLight);
+        ImGui::EndPopup();
+    }
+
+    ImGui::Spacing();
+    ImGui::TextDisabled("SCENE OBJECTS  (%zu)", scene.GetObjectCount());
+    ImGui::BeginChild("HierarchyObjects", ImVec2(0.0f, -36.0f), false);
+    for (const GameObject &object : scene.GetObjects())
+    {
+        const bool selected = scene.GetSelectedObject() &&
+                              scene.GetSelectedObject()->id == object.id;
+        const char *prefix = object.type == SceneObjectType::Mesh ? "[M] " :
+            object.type == SceneObjectType::Camera ? "[C] " :
+            object.type == SceneObjectType::DirectionalLight ? "[L] " : "[ ] ";
+        const std::string label = std::string(prefix) + object.name +
+                                  "##" + std::to_string(object.id);
+        if (ImGui::Selectable(label.c_str(), selected))
+            scene.SelectObject(object.id);
+    }
+    ImGui::EndChild();
+
+    if (ImGui::Button("Delete Selected", ImVec2(-1.0f, 28.0f)))
+    {
+        if (GameObject *selected = scene.GetSelectedObject())
+            scene.DestroyObject(selected->id);
+    }
+}
+
+void DrawInspector(Scene &scene)
+{
+    PanelHeader("INSPECTOR");
+    GameObject *object = scene.GetSelectedObject();
+    if (!object)
+    {
+        ImGui::TextDisabled("Select a GameObject to inspect its components.");
+        return;
+    }
+
+    char nameBuffer[128] = {};
+    const std::size_t length = (std::min)(object->name.size(), sizeof(nameBuffer) - 1);
+    object->name.copy(nameBuffer, length);
+    if (ImGui::InputText("Name", nameBuffer, sizeof(nameBuffer)))
+        object->name = nameBuffer;
+
+    ImGui::TextDisabled("%s  |  ID %llu",
+        ObjectTypeName(object->type),
+        static_cast<unsigned long long>(object->id));
+    ImGui::Checkbox("Active", &object->active);
+    ImGui::Spacing();
+    if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen))
+    {
+        ImGui::DragFloat3("Position", glm::value_ptr(object->transform.position), 0.05f);
+        ImGui::DragFloat3("Rotation", glm::value_ptr(object->transform.rotation), 0.5f);
+        ImGui::DragFloat3("Scale", glm::value_ptr(object->transform.scale), 0.05f);
+        if (ImGui::Button("Reset Transform", ImVec2(-1.0f, 25.0f)))
+            object->transform = Transform{};
+    }
+
+    if (ImGui::CollapsingHeader("Mesh Renderer"))
+    {
+        if (object->type == SceneObjectType::Mesh)
+            ImGui::TextDisabled("Built-in cube mesh");
+        else
+            ImGui::TextDisabled("No mesh renderer on this object.");
+    }
+    if (ImGui::CollapsingHeader("Components"))
+        ImGui::TextDisabled("Component system is the next engine milestone.");
+}
+
+void DrawProjectAndConsole()
+{
+    if (ImGui::BeginTabBar("BottomTabs"))
+    {
+        if (ImGui::BeginTabItem("Project"))
+        {
+            ImGui::TextDisabled("ASSETS");
+            ImGui::SameLine(110.0f);
+            ImGui::TextDisabled("This PC  >  SoulSpider  >  Assets");
+            ImGui::Separator();
+            ImGui::Button("Scenes", ImVec2(90.0f, 58.0f));
+            ImGui::SameLine();
+            ImGui::Button("Materials", ImVec2(90.0f, 58.0f));
+            ImGui::SameLine();
+            ImGui::Button("Meshes", ImVec2(90.0f, 58.0f));
+            ImGui::SameLine();
+            ImGui::Button("Textures", ImVec2(90.0f, 58.0f));
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem("Console"))
+        {
+            ImGui::TextDisabled("[Engine] DirectX 12 renderer initialized");
+            ImGui::TextDisabled("[Scene] %s objects loaded", "Scene");
+            ImGui::TextDisabled("[Editor] Scene workspace ready");
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
 }
 }
 
 void DrawEditorUI(Scene &scene, bool &isPlaying, float dpiScale,
                   float framebufferWidth, float framebufferHeight)
 {
-    ImGui::SetNextWindowPos(ImVec2(0.0f, 0.0f), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(250.0f, 500.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Hierarchy"))
-    {
-        ImGui::TextDisabled("%zu scene objects", scene.GetObjectCount());
-        ImGui::Separator();
+    const float width = framebufferWidth;
+    const float height = framebufferHeight;
+    const float leftWidth = 238.0f * dpiScale;
+    const float rightWidth = 286.0f * dpiScale;
+    const float topHeight = 76.0f * dpiScale;
+    const float bottomHeight = 154.0f * dpiScale;
+    const float contentHeight = (std::max)(180.0f, height - topHeight - bottomHeight);
 
-        CreateObjectButton("+ Empty", "GameObject", SceneObjectType::Empty, scene);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 8.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(7.0f, 6.0f));
+
+    // Main menu and editor toolbar.
+    ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(width, topHeight), ImGuiCond_Always);
+    if (ImGui::Begin("##TopWorkspace", nullptr,
+        kPanelFlags | ImGuiWindowFlags_MenuBar))
+    {
+        if (ImGui::BeginMenuBar())
+        {
+            if (ImGui::BeginMenu("File"))
+            {
+                ImGui::MenuItem("New Scene", "Ctrl+N");
+                ImGui::MenuItem("Save Scene", "Ctrl+S");
+                ImGui::Separator();
+                if (ImGui::MenuItem("Exit"))
+                    PostQuitMessage(0);
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu("Edit"))
+            {
+                ImGui::MenuItem("Undo", "Ctrl+Z", false, false);
+                ImGui::MenuItem("Redo", "Ctrl+Y", false, false);
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu("GameObject"))
+            {
+                if (ImGui::MenuItem("Create Empty")) scene.CreateObject("GameObject");
+                if (ImGui::MenuItem("Create Cube")) scene.CreateObject("Cube", SceneObjectType::Mesh);
+                if (ImGui::MenuItem("Create Camera")) scene.CreateObject("Camera", SceneObjectType::Camera);
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu("Window"))
+            {
+                ImGui::MenuItem("Hierarchy");
+                ImGui::MenuItem("Inspector");
+                ImGui::MenuItem("Project");
+                ImGui::EndMenu();
+            }
+            ImGui::EndMenuBar();
+        }
+
+        ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 2.0f);
+        ImGui::TextDisabled("SOULSPIDER");
         ImGui::SameLine();
-        CreateObjectButton("+ Mesh", "Cube", SceneObjectType::Mesh, scene);
-
-        if (ImGui::Button("+ Camera"))
-            scene.CreateObject("Camera", SceneObjectType::Camera);
-        ImGui::SameLine();
-        if (ImGui::Button("+ Light"))
-            scene.CreateObject("Directional Light", SceneObjectType::DirectionalLight);
-
-        ImGui::Separator();
-        for (const GameObject &object : scene.GetObjects())
-        {
-            const bool selected = scene.GetSelectedObject() &&
-                                  scene.GetSelectedObject()->id == object.id;
-            const std::string label = object.name + "##" + std::to_string(object.id);
-            if (ImGui::Selectable(label.c_str(), selected))
-                scene.SelectObject(object.id);
-        }
-
-        if (ImGui::Button("Delete Selected"))
-        {
-            if (GameObject *selected = scene.GetSelectedObject())
-                scene.DestroyObject(selected->id);
-        }
-    }
-    ImGui::End();
-
-    ImGui::SetNextWindowPos(ImVec2(980.0f, 0.0f), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(300.0f, 500.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Inspector"))
-    {
-        GameObject *object = scene.GetSelectedObject();
-        if (!object)
-        {
-            ImGui::TextDisabled("Select an object in the Hierarchy.");
-        }
-        else
-        {
-            char nameBuffer[128] = {};
-            const std::size_t copyLength =
-                object->name.size() < sizeof(nameBuffer) - 1
-                    ? object->name.size() : sizeof(nameBuffer) - 1;
-            object->name.copy(nameBuffer, copyLength);
-            if (ImGui::InputText("Name", nameBuffer, sizeof(nameBuffer)))
-                object->name = nameBuffer;
-
-            ImGui::TextDisabled("%s  |  ID %llu",
-                ObjectTypeName(object->type),
-                static_cast<unsigned long long>(object->id));
-            ImGui::Separator();
-            ImGui::Checkbox("Active", &object->active);
-            ImGui::Spacing();
-            ImGui::TextUnformatted("Transform");
-            ImGui::DragFloat3("Position",
-                glm::value_ptr(object->transform.position), 0.1f);
-            ImGui::DragFloat3("Rotation",
-                glm::value_ptr(object->transform.rotation), 0.5f);
-            ImGui::DragFloat3("Scale",
-                glm::value_ptr(object->transform.scale), 0.1f);
-            if (ImGui::Button("Reset Transform"))
-                object->transform = Transform{};
-        }
-    }
-    ImGui::End();
-
-    ImGui::SetNextWindowPos(ImVec2(250.0f, 0.0f), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(500.0f, 48.0f), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Scene Toolbar", nullptr,
-        ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoScrollbar))
-    {
-        ImGui::TextUnformatted("SOULSPIDER EDITOR");
-        ImGui::SameLine(230.0f);
+        ImGui::TextUnformatted("Scene Editor");
+        ImGui::SameLine(width * 0.5f - 112.0f);
         if (isPlaying)
         {
-            if (ImGui::Button("Stop"))
+            if (ImGui::Button("■  STOP", ImVec2(76.0f, 27.0f)))
                 isPlaying = false;
         }
-        else if (ImGui::Button("Play"))
+        else
         {
-            isPlaying = true;
+            if (ImGui::Button("▶  PLAY", ImVec2(76.0f, 27.0f)))
+                isPlaying = true;
         }
         ImGui::SameLine();
-        ImGui::TextDisabled(isPlaying ? "PLAYING" : "EDIT MODE");
+        ImGui::Button("Ⅱ  PAUSE", ImVec2(76.0f, 27.0f));
+        ImGui::SameLine();
+        ImGui::TextDisabled(isPlaying ? "PLAY MODE" : "EDIT MODE");
+        ImGui::SameLine(width - 128.0f);
+        ImGui::TextDisabled("DX12  |  %.0f%%", dpiScale * 100.0f);
     }
     ImGui::End();
 
-    // ImGui mouse coordinates are relative to the client area. Convert them
-    // to framebuffer pixels so the readout remains correct under DPI scaling.
-    const ImGuiIO &io = ImGui::GetIO();
-    const bool mouseValid = std::isfinite(io.MousePos.x) &&
-                            std::isfinite(io.MousePos.y) &&
-                            io.MousePos.x >= 0.0f && io.MousePos.y >= 0.0f;
-    const float scaleX = io.DisplaySize.x > 0.0f
-        ? framebufferWidth / io.DisplaySize.x : 1.0f;
-    const float scaleY = io.DisplaySize.y > 0.0f
-        ? framebufferHeight / io.DisplaySize.y : 1.0f;
+    // Left hierarchy.
+    ImGui::SetNextWindowPos(ImVec2(0, topHeight), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(leftWidth, contentHeight), ImGuiCond_Always);
+    if (ImGui::Begin("##HierarchyPanel", nullptr, kPanelFlags))
+        DrawHierarchy(scene);
+    ImGui::End();
 
-    ImGui::SetNextWindowPos(ImVec2(0.0f, io.DisplaySize.y - 28.0f),
-                            ImGuiCond_Always);
-    ImGui::SetNextWindowSize(ImVec2(io.DisplaySize.x, 28.0f),
-                             ImGuiCond_Always);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
-                        ImVec2(10.0f * dpiScale, 3.0f * dpiScale));
-    if (ImGui::Begin("##EditorStatusBar", nullptr,
-        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollbar |
-        ImGuiWindowFlags_NoScrollWithMouse))
+    // Right inspector.
+    ImGui::SetNextWindowPos(ImVec2(width - rightWidth, topHeight), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(rightWidth, contentHeight), ImGuiCond_Always);
+    if (ImGui::Begin("##InspectorPanel", nullptr, kPanelFlags))
+        DrawInspector(scene);
+    ImGui::End();
+
+    // Bottom project / console dock.
+    ImGui::SetNextWindowPos(ImVec2(0, height - bottomHeight), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(width, bottomHeight), ImGuiCond_Always);
+    if (ImGui::Begin("##ProjectPanel", nullptr, kPanelFlags))
+        DrawProjectAndConsole();
+    ImGui::End();
+
+    // Viewport overlay occupies the space between the editor panels.
+    const float viewportWidth = (std::max)(100.0f, width - leftWidth - rightWidth);
+    ImGui::SetNextWindowPos(ImVec2(leftWidth, topHeight), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(viewportWidth, contentHeight), ImGuiCond_Always);
+    ImGui::SetNextWindowBgAlpha(0.0f);
+    if (ImGui::Begin("##SceneViewportOverlay", nullptr,
+        kPanelFlags | ImGuiWindowFlags_NoBackground))
     {
-        if (mouseValid)
-            ImGui::Text("Mouse: %.0f, %.0f px",
-                io.MousePos.x * scaleX, io.MousePos.y * scaleY);
-        else
-            ImGui::TextDisabled("Mouse: outside window");
-
+        ImGui::TextDisabled("SCENE VIEW");
         ImGui::SameLine();
-        ImGui::TextDisabled("| UI scale: %.0f%%", dpiScale * 100.0f);
+        ImGui::TextDisabled("| 3D Workspace");
         ImGui::SameLine();
-        ImGui::TextDisabled("| Client / framebuffer coordinates");
+        ImGui::SetCursorPosX(viewportWidth - 186.0f);
+        ImGui::Button("Move");
+        ImGui::SameLine();
+        ImGui::Button("Rotate");
+        ImGui::SameLine();
+        ImGui::Button("Scale");
+        const ImVec2 mouse = ImGui::GetIO().MousePos;
+        ImGui::SetCursorPosY(contentHeight - 28.0f);
+        ImGui::TextDisabled("Perspective   |   Mouse %.0f, %.0f",
+                            mouse.x, mouse.y);
     }
     ImGui::End();
-    ImGui::PopStyleVar();
+
+    ImGui::PopStyleVar(4);
 }
