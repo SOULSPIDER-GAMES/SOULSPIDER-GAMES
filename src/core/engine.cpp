@@ -36,6 +36,7 @@ void EngineImpl::Init()
     Logger::Initialize("logs/SoulSpiderCore.log");
     InitWindow();
     InitDX12();
+    InitImGui();
     InitDepthBuffer();
     InitShaders();
     InitCubeGeometry();
