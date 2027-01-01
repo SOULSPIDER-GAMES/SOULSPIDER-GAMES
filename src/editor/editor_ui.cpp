@@ -63,8 +63,9 @@ std::size_t ClipboardMemoryLimitBytes() {
     // Reserve nearly all available RAM for the engine, renderer, OS and other applications.
     // The editor clipboard may use at most 1/16 of currently available physical memory,
     // with an absolute ceiling to prevent unexpectedly large allocations.
-    return (std::min)(256ull * 1024ull * 1024ull,
-                      static_cast<std::size_t>(status.ullAvailPhys / 16ull));
+    const std::size_t hardLimit = 256u * 1024u * 1024u;
+    const std::size_t availableBudget = static_cast<std::size_t>(status.ullAvailPhys / 16ull);
+    return (std::min)(hardLimit, availableBudget);
 }
 std::size_t EstimatedObjectBytes(const GameObject &object) {
     return sizeof(GameObject) + object.name.capacity() + 1;
