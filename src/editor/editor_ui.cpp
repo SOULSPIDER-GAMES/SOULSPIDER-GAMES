@@ -13,13 +13,15 @@
 #include <fstream>
 #include <iomanip>
 #include <sstream>
+#define NOMINMAX
+#include <windows.h>
 
 namespace fs = std::filesystem;
 namespace {
-constexpr std::size_t kClipboardLimit = 32;
 const ImGuiWindowFlags kPanelFlags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
     ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings;
 std::vector<GameObject> g_clipboard;
+std::size_t g_clipboardBytes = 0;
 fs::path g_projectPath;
 fs::path g_assetPath;
 std::string g_projectMessage = "Assets directory";
@@ -54,12 +56,44 @@ std::string UniqueCopyName(const Scene &scene,const std::string &base) {
     }
     return base+" Copy";
 }
+std::size_t ClipboardMemoryLimitBytes() {
+    MEMORYSTATUSEX status{};
+    status.dwLength = sizeof(status);
+    if (!GlobalMemoryStatusEx(&status)) return 64ull * 1024ull * 1024ull;
+    // Reserve nearly all available RAM for the engine, renderer, OS and other applications.
+    // The editor clipboard may use at most 1/16 of currently available physical memory,
+    // with an absolute ceiling to prevent unexpectedly large allocations.
+    return (std::min)(256ull * 1024ull * 1024ull,
+                      static_cast<std::size_t>(status.ullAvailPhys / 16ull));
+}
+std::size_t EstimatedObjectBytes(const GameObject &object) {
+    return sizeof(GameObject) + object.name.capacity() + 1;
+}
+void ClearClipboard() {
+    g_clipboard.clear();
+    g_clipboard.shrink_to_fit();
+    g_clipboardBytes = 0;
+    Logger::Info("Editor clipboard cleared");
+}
 void CopySelected(Scene &scene) {
     GameObject *o=scene.GetSelectedObject();
     if(!o){Logger::Warning("Copy ignored: no selected object");return;}
-    if(g_clipboard.size()>=kClipboardLimit)g_clipboard.erase(g_clipboard.begin());
+    const std::size_t objectBytes = EstimatedObjectBytes(*o);
+    const std::size_t memoryLimit = ClipboardMemoryLimitBytes();
+    if (objectBytes > memoryLimit || g_clipboardBytes > memoryLimit - objectBytes) {
+        const double usedMB = static_cast<double>(g_clipboardBytes) / (1024.0 * 1024.0);
+        const double limitMB = static_cast<double>(memoryLimit) / (1024.0 * 1024.0);
+        Logger::Warning("Copy rejected: editor clipboard memory limit reached (" +
+                        std::to_string(usedMB) + " MB used / " +
+                        std::to_string(limitMB) + " MB available). Clear clipboard or free system memory.");
+        return;
+    }
     g_clipboard.push_back(*o);
-    Logger::Info("Copied '"+o->name+"' to editor clipboard ("+std::to_string(g_clipboard.size())+"/"+std::to_string(kClipboardLimit)+")");
+    g_clipboardBytes += objectBytes;
+    Logger::Info("Copied '" + o->name + "' to editor clipboard (" +
+                 std::to_string(g_clipboard.size()) + " objects, " +
+                 std::to_string(static_cast<double>(g_clipboardBytes) / (1024.0 * 1024.0)) +
+                 " MB estimated)");
 }
 void PasteClipboard(Scene &scene) {
     if(g_clipboard.empty()){Logger::Warning("Paste ignored: editor clipboard is empty");return;}
@@ -256,6 +290,10 @@ void DrawEditorUI(Scene &scene,bool &playing,float dpi,float w,float h,float &sp
                 if(ImGui::MenuItem("Create Cube"))scene.CreateObject("Cube",SceneObjectType::Mesh);
                 if(ImGui::MenuItem("Copy Selected","Ctrl+C"))CopySelected(scene);
                 if(ImGui::MenuItem("Paste","Ctrl+V",false,!g_clipboard.empty()))PasteClipboard(scene);
+                if(ImGui::MenuItem("Clear Clipboard",nullptr,false,!g_clipboard.empty()))ClearClipboard();
+                ImGui::TextDisabled("Clipboard: %.2f / %.2f MB",
+                    static_cast<double>(g_clipboardBytes)/(1024.0*1024.0),
+                    static_cast<double>(ClipboardMemoryLimitBytes())/(1024.0*1024.0));
                 if(ImGui::MenuItem("Duplicate Selected","Ctrl+D")){CopySelected(scene);PasteClipboard(scene);}
                 ImGui::Separator();
                 if(ImGui::MenuItem("Delete Selected"))if(GameObject *o=scene.GetSelectedObject()){Logger::Info("Deleted object: "+o->name);scene.DestroyObject(o->id);}
