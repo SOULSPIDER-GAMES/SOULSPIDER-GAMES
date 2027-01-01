@@ -15,29 +15,6 @@ namespace
 EngineImpl *g_engine = nullptr;
 bool g_imguiInitialized = false;
 
-void SetGameCursorCapture(bool capture)
-{
-    if (!g_engine || !g_engine->hwnd ||
-        g_engine->cursorCaptured == capture)
-        return;
-
-    g_engine->cursorCaptured = capture;
-    if (capture)
-    {
-        while (ShowCursor(FALSE) >= 0) {}
-        RECT rect = {};
-        GetClientRect(g_engine->hwnd, &rect);
-        MapWindowPoints(g_engine->hwnd, nullptr,
-                        reinterpret_cast<POINT *>(&rect), 2);
-        ClipCursor(&rect);
-    }
-    else
-    {
-        ClipCursor(nullptr);
-        while (ShowCursor(TRUE) < 0) {}
-    }
-}
-
 void ApplyDpiScale(float scale)
 {
     if (!g_engine || scale <= 0.0f)
@@ -96,15 +73,6 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 }
 }
 
-void EngineImpl::SetCursorCaptured(bool capture)
-{
-    if (cursorCaptured != capture)
-    {
-        firstMouse = true;
-        SetGameCursorCapture(capture);
-    }
-}
-
 void EngineImpl::InitWindow()
 {
     g_engine = this;
@@ -138,8 +106,7 @@ void EngineImpl::InitWindow()
     if (getDpiForWindow)
         dpiScale = static_cast<float>(getDpiForWindow(hwnd)) / 96.0f;
 
-    // Editor starts with a visible, unrestricted pointer.
-    SetGameCursorCapture(false);
+    // Editor pointer is never captured or clipped; right-mouse look uses client-coordinate deltas.
     RECT initialClient = {};
     GetClientRect(hwnd, &initialClient);
     clientWidth = static_cast<UINT>(initialClient.right - initialClient.left);
