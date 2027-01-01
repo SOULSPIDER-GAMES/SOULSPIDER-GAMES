@@ -23,7 +23,7 @@ std::vector<GameObject> g_clipboard;
 fs::path g_projectPath;
 fs::path g_assetPath;
 std::string g_projectMessage = "Assets directory";
-std::string g_consoleFilter;
+char g_consoleFilter[128] = {};
 bool g_consoleAutoScroll = true;
 bool g_showInfo = true, g_showWarnings = true, g_showErrors = true;
 
@@ -186,7 +186,7 @@ void DrawProjectBrowser() {
 void DrawConsole() {
     ImGui::TextUnformatted("CONSOLE");
     ImGui::SameLine();ImGui::Checkbox("Info",&g_showInfo);ImGui::SameLine();ImGui::Checkbox("Warnings",&g_showWarnings);ImGui::SameLine();ImGui::Checkbox("Errors",&g_showErrors);
-    ImGui::SameLine();ImGui::SetNextItemWidth(150);ImGui::InputTextWithHint("##ConsoleFilter","Filter logs",nullptr,0);
+    ImGui::SameLine();ImGui::SetNextItemWidth(150);ImGui::InputTextWithHint("##ConsoleFilter","Filter logs",g_consoleFilter,sizeof(g_consoleFilter));
     ImGui::SameLine();ImGui::Checkbox("Auto-scroll",&g_consoleAutoScroll);
     ImGui::Separator();
     std::ifstream in(g_projectPath/"logs"/"SoulSpiderCore.log");
@@ -196,6 +196,7 @@ void DrawConsole() {
     const std::size_t start=lines.size()>1000?lines.size()-1000:0;
     for(std::size_t i=start;i<lines.size();++i) {
         const std::string &s=lines[i];
+        if(g_consoleFilter[0] && s.find(g_consoleFilter)==std::string::npos)continue;
         bool error=s.find("[ERROR]")!=std::string::npos||s.find("[CRITICAL]")!=std::string::npos;
         bool warning=s.find("[WARN]")!=std::string::npos;
         if((error&&!g_showErrors)||(warning&&!g_showWarnings)||(!error&&!warning&&!g_showInfo))continue;
