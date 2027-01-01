@@ -5,6 +5,7 @@
 #include <backends/imgui_impl_win32.h>
 #include <backends/imgui_impl_dx12.h>
 #include <cstring>
+#include <algorithm>
 #include <string>
 #include <glm/gtc/type_ptr.hpp>
 const char *shaderSource = R"(
