@@ -33,7 +33,7 @@ add_executable(SoulSpiderCore
  ${dear_imgui_SOURCE_DIR}/backends/imgui_impl_dx12.cpp
 )
 include_directories(${dear_imgui_SOURCE_DIR} ${dear_imgui_SOURCE_DIR}/backends ${CMAKE_SOURCE_DIR}/libs/glfw/include ${CMAKE_SOURCE_DIR}/libs/bullet/src ${CMAKE_SOURCE_DIR}/libs/glm)
-target_link_libraries(SoulSpiderCore d3d12 dxgi d3dcompiler
+target_link_libraries(SoulSpiderCore d3d12 dxgi d3dcompiler dwmapi
  ${CMAKE_SOURCE_DIR}/libs/glfw/lib-mingw-w64/libglfw3.a
  ${CMAKE_SOURCE_DIR}/libs/bullet/build/lib/libBulletDynamics.a
  ${CMAKE_SOURCE_DIR}/libs/bullet/build/lib/libBulletCollision.a
