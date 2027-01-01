@@ -86,13 +86,13 @@ struct EngineImpl
     void Init();
     void Run();
     void Shutdown();
-    void TogglePause();
     void SetCursorCaptured(bool capture);
     void InitWindow();
     void InitDX12();
     void InitImGui();
     void ShutdownImGui();
     void InitDepthBuffer();
+    void ResizeSwapChain();
     void InitShaders();
     void InitCubeGeometry();
     void InitSkyboxGeometry();
