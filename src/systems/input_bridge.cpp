@@ -1,10 +1,16 @@
 #include "../render/dx12/dx12_backend.h"
 #include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
+
 void EngineImpl::HandleInput(float dt)
 {
-    float speed = 15.0f * dt;
-    glm::vec3 right = glm::normalize(
+    // The editor owns the pointer in Edit mode. Camera input is only active
+    // after Play captures the mouse.
+    if (!editorPlaying || paused)
+        return;
+
+    const float speed = 15.0f * dt;
+    const glm::vec3 right = glm::normalize(
         glm::cross(cameraFront, cameraUp));
 
     if (GetAsyncKeyState('W') & 0x8000)
@@ -20,17 +26,25 @@ void EngineImpl::HandleInput(float dt)
     if (GetAsyncKeyState('E') & 0x8000)
         cameraPos.y += speed;
 
-    // Mouse look
-    POINT mp;
-    GetCursorPos(&mp);
+    // GetCursorPos returns desktop coordinates. Convert to client coordinates
+    // before calculating deltas; otherwise window position and DPI skew input.
+    POINT mousePosition = {};
+    if (!GetCursorPos(&mousePosition) ||
+        !ScreenToClient(hwnd, &mousePosition))
+        return;
+
     if (firstMouse)
     {
-        lastMouseX = (float)mp.x;
-        lastMouseY = (float)mp.y;
+        lastMouseX = static_cast<float>(mousePosition.x);
+        lastMouseY = static_cast<float>(mousePosition.y);
         firstMouse = false;
     }
-    float dx = ((float)mp.x - lastMouseX) * mouseSensitivity;
-    float dy = (lastMouseY - (float)mp.y) * mouseSensitivity;
+
+    const float scale = dpiScale > 0.0f ? dpiScale : 1.0f;
+    const float dx = (static_cast<float>(mousePosition.x) - lastMouseX) *
+                     mouseSensitivity / scale;
+    const float dy = (lastMouseY - static_cast<float>(mousePosition.y)) *
+                     mouseSensitivity / scale;
     yaw += dx;
     pitch = glm::clamp(pitch + dy, -89.0f, 89.0f);
 
@@ -39,13 +53,18 @@ void EngineImpl::HandleInput(float dt)
         sin(glm::radians(pitch)),
         sin(glm::radians(yaw)) * cos(glm::radians(pitch))));
 
-    // Recenter mouse
-    RECT rect;
-    GetClientRect(hwnd, &rect);
-    MapWindowPoints(hwnd, nullptr, (POINT *)&rect, 2);
-    int cx = (rect.left + rect.right) / 2;
-    int cy = (rect.top + rect.bottom) / 2;
-    SetCursorPos(cx, cy);
-    lastMouseX = (float)cx;
-    lastMouseY = (float)cy;
+    // Recenter in client coordinates, then convert to desktop coordinates.
+    RECT clientRect = {};
+    if (!GetClientRect(hwnd, &clientRect))
+        return;
+
+    POINT center = {
+        (clientRect.right - clientRect.left) / 2,
+        (clientRect.bottom - clientRect.top) / 2
+    };
+    lastMouseX = static_cast<float>(center.x);
+    lastMouseY = static_cast<float>(center.y);
+
+    if (ClientToScreen(hwnd, &center))
+        SetCursorPos(center.x, center.y);
 }

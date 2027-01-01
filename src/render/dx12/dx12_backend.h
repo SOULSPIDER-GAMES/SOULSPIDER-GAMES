@@ -34,6 +34,8 @@ struct EngineImpl
     bool paused = false;
     bool showSettings = false;
     bool showMainMenuNotice = false;
+    bool cursorCaptured = true;
+    float dpiScale = 1.0f;
 
     ID3D12Device *device = nullptr;
     IDXGISwapChain3 *swapChain = nullptr;
@@ -85,6 +87,7 @@ struct EngineImpl
     void Run();
     void Shutdown();
     void TogglePause();
+    void SetCursorCaptured(bool capture);
     void InitWindow();
     void InitDX12();
     void InitImGui();

@@ -420,7 +420,11 @@ void EngineImpl::Render()
         }
 
         if (!paused)
-            DrawEditorUI(scene, editorPlaying);
+        {
+            DrawEditorUI(scene, editorPlaying, dpiScale,
+                         static_cast<float>(WIDTH), static_cast<float>(HEIGHT));
+            SetCursorCaptured(editorPlaying);
+        }
 
         ImGui::Render();
         ID3D12DescriptorHeap *heaps[] = {imguiSrvHeap};
