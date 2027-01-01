@@ -17,25 +17,54 @@ bool g_imguiInitialized = false;
 
 void SetGameCursorCapture(bool capture)
 {
-    if (!g_engine || !g_engine->hwnd)
+    if (!g_engine || !g_engine->hwnd ||
+        g_engine->cursorCaptured == capture)
         return;
 
-    ShowCursor(capture ? FALSE : TRUE);
-    if (!capture)
+    g_engine->cursorCaptured = capture;
+    if (capture)
+    {
+        while (ShowCursor(FALSE) >= 0) {}
+        RECT rect = {};
+        GetClientRect(g_engine->hwnd, &rect);
+        MapWindowPoints(g_engine->hwnd, nullptr,
+                        reinterpret_cast<POINT *>(&rect), 2);
+        ClipCursor(&rect);
+    }
+    else
     {
         ClipCursor(nullptr);
-        return;
+        while (ShowCursor(TRUE) < 0) {}
     }
+}
 
-    RECT rect = {};
-    GetClientRect(g_engine->hwnd, &rect);
-    MapWindowPoints(g_engine->hwnd, nullptr,
-                    reinterpret_cast<POINT *>(&rect), 2);
-    ClipCursor(&rect);
+void ApplyDpiScale(float scale)
+{
+    if (!g_engine || scale <= 0.0f)
+        return;
+
+    const float previousScale = g_engine->dpiScale;
+    if (previousScale > 0.0f && scale != previousScale && g_imguiInitialized)
+    {
+        ImGui::GetStyle().ScaleAllSizes(scale / previousScale);
+        ImGui::GetIO().FontGlobalScale = scale;
+    }
+    g_engine->dpiScale = scale;
 }
 
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    if (msg == WM_DPICHANGED)
+    {
+        ApplyDpiScale(static_cast<float>(HIWORD(wp)) / 96.0f);
+        const RECT *suggested = reinterpret_cast<const RECT *>(lp);
+        if (suggested)
+            SetWindowPos(hwnd, nullptr, suggested->left, suggested->top,
+                suggested->right - suggested->left,
+                suggested->bottom - suggested->top,
+                SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
     if (g_imguiInitialized &&
         ImGui_ImplWin32_WndProcHandler(hwnd, msg, wp, lp))
         return 1;
@@ -62,12 +91,21 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 }
 }
 
+void EngineImpl::SetCursorCaptured(bool capture)
+{
+    if (cursorCaptured != capture)
+    {
+        firstMouse = true;
+        SetGameCursorCapture(capture);
+    }
+}
+
 void EngineImpl::TogglePause()
 {
     paused = !paused;
     firstMouse = true;
     timeStep.Initialize();
-    SetGameCursorCapture(!paused);
+    SetCursorCaptured(!paused && editorPlaying);
     if (!paused)
     {
         showSettings = false;
@@ -78,6 +116,17 @@ void EngineImpl::TogglePause()
 void EngineImpl::InitWindow()
 {
     g_engine = this;
+
+    // Prevent Windows from virtualizing pointer coordinates on high-DPI screens.
+    HMODULE user32 = GetModuleHandleA("user32.dll");
+    using SetDpiAwarenessFn = BOOL (WINAPI *)(HANDLE);
+    auto setDpiAwareness = reinterpret_cast<SetDpiAwarenessFn>(
+        GetProcAddress(user32, "SetProcessDpiAwarenessContext"));
+    if (setDpiAwareness)
+        setDpiAwareness(reinterpret_cast<HANDLE>(static_cast<INT_PTR>(-4)));
+    else
+        SetProcessDPIAware();
+
     hInstance = GetModuleHandle(nullptr);
     WNDCLASSEX wc = {};
     wc.cbSize = sizeof(WNDCLASSEX);
@@ -90,11 +139,15 @@ void EngineImpl::InitWindow()
                           WS_OVERLAPPEDWINDOW, 100, 100, WIDTH, HEIGHT,
                           nullptr, nullptr, hInstance, nullptr);
     ShowWindow(hwnd, SW_SHOW);
-    ShowCursor(FALSE);
-    RECT rect;
-    GetClientRect(hwnd, &rect);
-    MapWindowPoints(hwnd, nullptr, (POINT *)&rect, 2);
-    ClipCursor(&rect);
+
+    using GetDpiForWindowFn = UINT (WINAPI *)(HWND);
+    auto getDpiForWindow = reinterpret_cast<GetDpiForWindowFn>(
+        GetProcAddress(user32, "GetDpiForWindow"));
+    if (getDpiForWindow)
+        dpiScale = static_cast<float>(getDpiForWindow(hwnd)) / 96.0f;
+
+    // Editor starts with a visible, unrestricted pointer.
+    SetGameCursorCapture(false);
 }
 void EngineImpl::InitDX12()
 {
@@ -180,6 +233,12 @@ void EngineImpl::InitImGui()
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.IniFilename = nullptr;
 
+    // Segoe UI gives the editor a native Windows UI typeface. Fall back to
+    // ImGui's bundled default when the system font is unavailable.
+    if (!io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\segoeui.ttf", 16.0f))
+        io.Fonts->AddFontDefault();
+    io.FontGlobalScale = dpiScale;
+
     ImGui::StyleColorsDark();
     ImGuiStyle &style = ImGui::GetStyle();
     style.WindowRounding = 12.0f;
@@ -201,6 +260,7 @@ void EngineImpl::InitImGui()
     style.Colors[ImGuiCol_CheckMark] = ImVec4(0.72f, 0.56f, 1.0f, 1.0f);
     style.Colors[ImGuiCol_SliderGrab] = ImVec4(0.58f, 0.40f, 0.95f, 1.0f);
     style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.72f, 0.56f, 1.0f, 1.0f);
+    style.ScaleAllSizes(dpiScale);
 
     D3D12_CPU_DESCRIPTOR_HANDLE cpu = imguiSrvHeap->GetCPUDescriptorHandleForHeapStart();
     D3D12_GPU_DESCRIPTOR_HANDLE gpu = imguiSrvHeap->GetGPUDescriptorHandleForHeapStart();
