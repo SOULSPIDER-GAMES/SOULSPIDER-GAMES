@@ -1,70 +1,30 @@
 #include "../render/dx12/dx12_backend.h"
 #include <cmath>
 #include <glm/gtc/matrix_transform.hpp>
-
 void EngineImpl::HandleInput(float dt)
 {
-    // The editor owns the pointer in Edit mode. Camera input is only active
-    // after Play captures the mouse.
-    if (!editorPlaying || paused)
-        return;
-
-    const float speed = 15.0f * dt;
-    const glm::vec3 right = glm::normalize(
-        glm::cross(cameraFront, cameraUp));
-
-    if (GetAsyncKeyState('W') & 0x8000)
-        cameraPos += speed * cameraFront;
-    if (GetAsyncKeyState('S') & 0x8000)
-        cameraPos -= speed * cameraFront;
-    if (GetAsyncKeyState('A') & 0x8000)
-        cameraPos -= speed * right;
-    if (GetAsyncKeyState('D') & 0x8000)
-        cameraPos += speed * right;
-    if (GetAsyncKeyState('Q') & 0x8000)
-        cameraPos.y -= speed;
-    if (GetAsyncKeyState('E') & 0x8000)
-        cameraPos.y += speed;
-
-    // GetCursorPos returns desktop coordinates. Convert to client coordinates
-    // before calculating deltas; otherwise window position and DPI skew input.
-    POINT mousePosition = {};
-    if (!GetCursorPos(&mousePosition) ||
-        !ScreenToClient(hwnd, &mousePosition))
-        return;
-
-    if (firstMouse)
-    {
-        lastMouseX = static_cast<float>(mousePosition.x);
-        lastMouseY = static_cast<float>(mousePosition.y);
-        firstMouse = false;
+    if(editorPlaying)return;
+    POINT p={};
+    if(!GetCursorPos(&p)||!ScreenToClient(hwnd,&p))return;
+    const bool inViewport=p.x>=sceneViewport.left&&p.x<sceneViewport.right&&p.y>=sceneViewport.top&&p.y<sceneViewport.bottom;
+    const bool looking=inViewport&&(GetAsyncKeyState(VK_RBUTTON)&0x8000);
+    if(!looking){firstMouse=true;return;}
+    if(firstMouse){lastMouseX=static_cast<float>(p.x);lastMouseY=static_cast<float>(p.y);firstMouse=false;}
+    else{
+        const float dpi = dpiScale > 0.0f ? dpiScale : 1.0f;
+        yaw+=(static_cast<float>(p.x)-lastMouseX)*mouseSensitivity/dpi;
+        pitch=glm::clamp(pitch+(lastMouseY-static_cast<float>(p.y))*mouseSensitivity/dpi,-89.0f,89.0f);
+        cameraFront=glm::normalize(glm::vec3(std::cos(glm::radians(yaw))*std::cos(glm::radians(pitch)),
+            std::sin(glm::radians(pitch)),std::sin(glm::radians(yaw))*std::cos(glm::radians(pitch))));
     }
-
-    const float scale = dpiScale > 0.0f ? dpiScale : 1.0f;
-    const float dx = (static_cast<float>(mousePosition.x) - lastMouseX) *
-                     mouseSensitivity / scale;
-    const float dy = (lastMouseY - static_cast<float>(mousePosition.y)) *
-                     mouseSensitivity / scale;
-    yaw += dx;
-    pitch = glm::clamp(pitch + dy, -89.0f, 89.0f);
-
-    cameraFront = glm::normalize(glm::vec3(
-        cos(glm::radians(yaw)) * cos(glm::radians(pitch)),
-        sin(glm::radians(pitch)),
-        sin(glm::radians(yaw)) * cos(glm::radians(pitch))));
-
-    // Recenter in client coordinates, then convert to desktop coordinates.
-    RECT clientRect = {};
-    if (!GetClientRect(hwnd, &clientRect))
-        return;
-
-    POINT center = {
-        (clientRect.right - clientRect.left) / 2,
-        (clientRect.bottom - clientRect.top) / 2
-    };
-    lastMouseX = static_cast<float>(center.x);
-    lastMouseY = static_cast<float>(center.y);
-
-    if (ClientToScreen(hwnd, &center))
-        SetCursorPos(center.x, center.y);
+    lastMouseX=static_cast<float>(p.x);lastMouseY=static_cast<float>(p.y);
+    glm::vec3 right=glm::normalize(glm::cross(cameraUp,cameraFront));
+    float boost=(GetAsyncKeyState(VK_SHIFT)&0x8000)?3.0f:1.0f;
+    float speed=8.0f*movementSpeed*boost*dt;
+    if(GetAsyncKeyState('W')&0x8000)cameraPos+=speed*cameraFront;
+    if(GetAsyncKeyState('S')&0x8000)cameraPos-=speed*cameraFront;
+    if(GetAsyncKeyState('A')&0x8000)cameraPos-=speed*right;
+    if(GetAsyncKeyState('D')&0x8000)cameraPos+=speed*right;
+    if(GetAsyncKeyState('Q')&0x8000)cameraPos.y-=speed;
+    if(GetAsyncKeyState('E')&0x8000)cameraPos.y+=speed;
 }

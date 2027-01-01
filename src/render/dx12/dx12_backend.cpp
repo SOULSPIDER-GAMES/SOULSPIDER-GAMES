@@ -15,29 +15,6 @@ namespace
 EngineImpl *g_engine = nullptr;
 bool g_imguiInitialized = false;
 
-void SetGameCursorCapture(bool capture)
-{
-    if (!g_engine || !g_engine->hwnd ||
-        g_engine->cursorCaptured == capture)
-        return;
-
-    g_engine->cursorCaptured = capture;
-    if (capture)
-    {
-        while (ShowCursor(FALSE) >= 0) {}
-        RECT rect = {};
-        GetClientRect(g_engine->hwnd, &rect);
-        MapWindowPoints(g_engine->hwnd, nullptr,
-                        reinterpret_cast<POINT *>(&rect), 2);
-        ClipCursor(&rect);
-    }
-    else
-    {
-        ClipCursor(nullptr);
-        while (ShowCursor(TRUE) < 0) {}
-    }
-}
-
 void ApplyDpiScale(float scale)
 {
     if (!g_engine || scale <= 0.0f)
@@ -54,6 +31,17 @@ void ApplyDpiScale(float scale)
 
 LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 {
+    if (msg == WM_SIZE && g_engine)
+    {
+        const UINT width = LOWORD(lp), height = HIWORD(lp);
+        if (width && height && (width != g_engine->clientWidth || height != g_engine->clientHeight))
+        {
+            g_engine->clientWidth = width;
+            g_engine->clientHeight = height;
+            g_engine->resizePending = true;
+        }
+    }
+
     if (msg == WM_DPICHANGED)
     {
         ApplyDpiScale(static_cast<float>(HIWORD(wp)) / 96.0f);
@@ -69,12 +57,6 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         ImGui_ImplWin32_WndProcHandler(hwnd, msg, wp, lp))
         return 1;
 
-    if (msg == WM_KEYDOWN && wp == VK_ESCAPE && !(lp & (1LL << 30)))
-    {
-        g_engine->TogglePause();
-        return 0;
-    }
-
     if (msg == WM_CLOSE)
     {
         DestroyWindow(hwnd);
@@ -89,28 +71,6 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
 
     return DefWindowProc(hwnd, msg, wp, lp);
 }
-}
-
-void EngineImpl::SetCursorCaptured(bool capture)
-{
-    if (cursorCaptured != capture)
-    {
-        firstMouse = true;
-        SetGameCursorCapture(capture);
-    }
-}
-
-void EngineImpl::TogglePause()
-{
-    paused = !paused;
-    firstMouse = true;
-    timeStep.Initialize();
-    SetCursorCaptured(!paused && editorPlaying);
-    if (!paused)
-    {
-        showSettings = false;
-        showMainMenuNotice = false;
-    }
 }
 
 void EngineImpl::InitWindow()
@@ -146,8 +106,11 @@ void EngineImpl::InitWindow()
     if (getDpiForWindow)
         dpiScale = static_cast<float>(getDpiForWindow(hwnd)) / 96.0f;
 
-    // Editor starts with a visible, unrestricted pointer.
-    SetGameCursorCapture(false);
+    // Editor pointer is never captured or clipped; right-mouse look uses client-coordinate deltas.
+    RECT initialClient = {};
+    GetClientRect(hwnd, &initialClient);
+    clientWidth = static_cast<UINT>(initialClient.right - initialClient.left);
+    clientHeight = static_cast<UINT>(initialClient.bottom - initialClient.top);
 }
 void EngineImpl::InitDX12()
 {
@@ -162,8 +125,8 @@ void EngineImpl::InitDX12()
 
     DXGI_SWAP_CHAIN_DESC1 sd = {};
     sd.BufferCount = FRAME_COUNT;
-    sd.Width = WIDTH;
-    sd.Height = HEIGHT;
+    sd.Width = clientWidth;
+    sd.Height = clientHeight;
     sd.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
     sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
@@ -241,25 +204,26 @@ void EngineImpl::InitImGui()
 
     ImGui::StyleColorsDark();
     ImGuiStyle &style = ImGui::GetStyle();
-    style.WindowRounding = 12.0f;
-    style.ChildRounding = 10.0f;
-    style.FrameRounding = 7.0f;
-    style.PopupRounding = 8.0f;
-    style.ScrollbarRounding = 8.0f;
-    style.GrabRounding = 7.0f;
-    style.WindowBorderSize = 0.0f;
-    style.FrameBorderSize = 0.0f;
-    style.ItemSpacing = ImVec2(10.0f, 12.0f);
-    style.WindowPadding = ImVec2(24.0f, 24.0f);
-    style.Colors[ImGuiCol_WindowBg] = ImVec4(0.055f, 0.060f, 0.090f, 0.98f);
-    style.Colors[ImGuiCol_Border] = ImVec4(0.35f, 0.22f, 0.75f, 0.55f);
-    style.Colors[ImGuiCol_Button] = ImVec4(0.25f, 0.16f, 0.52f, 1.0f);
-    style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.38f, 0.25f, 0.72f, 1.0f);
-    style.Colors[ImGuiCol_ButtonActive] = ImVec4(0.48f, 0.32f, 0.82f, 1.0f);
-    style.Colors[ImGuiCol_FrameBg] = ImVec4(0.12f, 0.12f, 0.18f, 1.0f);
-    style.Colors[ImGuiCol_CheckMark] = ImVec4(0.72f, 0.56f, 1.0f, 1.0f);
-    style.Colors[ImGuiCol_SliderGrab] = ImVec4(0.58f, 0.40f, 0.95f, 1.0f);
-    style.Colors[ImGuiCol_SliderGrabActive] = ImVec4(0.72f, 0.56f, 1.0f, 1.0f);
+    style.WindowRounding=4.0f; style.ChildRounding=3.0f; style.FrameRounding=3.0f;
+    style.PopupRounding=4.0f; style.ScrollbarRounding=4.0f; style.GrabRounding=3.0f;
+    style.WindowBorderSize=1.0f; style.FrameBorderSize=0.0f;
+    style.ItemSpacing=ImVec2(8,7); style.WindowPadding=ImVec2(12,10);
+    style.Colors[ImGuiCol_WindowBg]=ImVec4(0.075f,0.080f,0.095f,1);
+    style.Colors[ImGuiCol_ChildBg]=ImVec4(0.060f,0.065f,0.078f,1);
+    style.Colors[ImGuiCol_PopupBg]=ImVec4(0.085f,0.090f,0.108f,1);
+    style.Colors[ImGuiCol_Border]=ImVec4(0.16f,0.17f,0.20f,1);
+    style.Colors[ImGuiCol_FrameBg]=ImVec4(0.12f,0.13f,0.15f,1);
+    style.Colors[ImGuiCol_FrameBgHovered]=ImVec4(0.20f,0.17f,0.27f,1);
+    style.Colors[ImGuiCol_FrameBgActive]=ImVec4(0.25f,0.20f,0.34f,1);
+    style.Colors[ImGuiCol_Button]=ImVec4(0.15f,0.16f,0.19f,1);
+    style.Colors[ImGuiCol_ButtonHovered]=ImVec4(0.28f,0.22f,0.39f,1);
+    style.Colors[ImGuiCol_ButtonActive]=ImVec4(0.36f,0.27f,0.50f,1);
+    style.Colors[ImGuiCol_Header]=ImVec4(0.19f,0.16f,0.27f,1);
+    style.Colors[ImGuiCol_HeaderHovered]=ImVec4(0.28f,0.22f,0.39f,1);
+    style.Colors[ImGuiCol_HeaderActive]=ImVec4(0.34f,0.26f,0.48f,1);
+    style.Colors[ImGuiCol_CheckMark]=ImVec4(0.72f,0.59f,0.95f,1);
+    style.Colors[ImGuiCol_SliderGrab]=ImVec4(0.52f,0.40f,0.72f,1);
+    style.Colors[ImGuiCol_SliderGrabActive]=ImVec4(0.68f,0.54f,0.88f,1);
     style.ScaleAllSizes(dpiScale);
 
     D3D12_CPU_DESCRIPTOR_HANDLE cpu = imguiSrvHeap->GetCPUDescriptorHandleForHeapStart();
@@ -295,4 +259,23 @@ void EngineImpl::ShutdownImGui()
         imguiSrvHeap->Release();
         imguiSrvHeap = nullptr;
     }
+}
+
+void EngineImpl::ResizeSwapChain()
+{
+    if (!resizePending || !swapChain || !clientWidth || !clientHeight) return;
+    resizePending=false;
+    WaitForGPU();
+    for(UINT i=0;i<FRAME_COUNT;++i)if(renderTargets[i]){renderTargets[i]->Release();renderTargets[i]=nullptr;}
+    if(depthBuffer){depthBuffer->Release();depthBuffer=nullptr;}
+    HRESULT hr=swapChain->ResizeBuffers(FRAME_COUNT,clientWidth,clientHeight,DXGI_FORMAT_R8G8B8A8_UNORM,0);
+    if(FAILED(hr)){Logger::Error("[DX12] ResizeBuffers failed");return;}
+    D3D12_CPU_DESCRIPTOR_HANDLE h=rtvHeap->GetCPUDescriptorHandleForHeapStart();
+    for(UINT i=0;i<FRAME_COUNT;++i){
+        if(FAILED(swapChain->GetBuffer(i,IID_PPV_ARGS(&renderTargets[i])))){Logger::Error("[DX12] Backbuffer reacquire failed");return;}
+        device->CreateRenderTargetView(renderTargets[i],nullptr,h);h.ptr+=rtvDescSize;
+    }
+    frameIndex=swapChain->GetCurrentBackBufferIndex();
+    InitDepthBuffer();
+    Logger::Info("[DX12] Backbuffers resized to current client area");
 }

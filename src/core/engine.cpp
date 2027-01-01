@@ -66,13 +66,6 @@ void EngineImpl::Run()
         if (!running)
             break;
 
-        if (paused)
-        {
-            Render();
-            MsgWaitForMultipleObjects(0, nullptr, FALSE, 16, QS_ALLINPUT);
-            continue;
-        }
-
         timeStep.AdvanceFrame();
 
         int fixedSteps = 0;

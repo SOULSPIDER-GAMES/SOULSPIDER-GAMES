@@ -31,11 +31,12 @@ struct EngineImpl
     HWND hwnd = nullptr;
     HINSTANCE hInstance = nullptr;
     bool running = true;
-    bool paused = false;
-    bool showSettings = false;
-    bool showMainMenuNotice = false;
-    bool cursorCaptured = true;
     float dpiScale = 1.0f;
+    UINT clientWidth = WIDTH;
+    UINT clientHeight = HEIGHT;
+    bool resizePending = false;
+    float movementSpeed = 1.0f;
+    RECT sceneViewport = {238, 68, WIDTH - 286, HEIGHT - 142};
 
     ID3D12Device *device = nullptr;
     IDXGISwapChain3 *swapChain = nullptr;
@@ -86,13 +87,12 @@ struct EngineImpl
     void Init();
     void Run();
     void Shutdown();
-    void TogglePause();
-    void SetCursorCaptured(bool capture);
     void InitWindow();
     void InitDX12();
     void InitImGui();
     void ShutdownImGui();
     void InitDepthBuffer();
+    void ResizeSwapChain();
     void InitShaders();
     void InitCubeGeometry();
     void InitSkyboxGeometry();
