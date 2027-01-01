@@ -3,12 +3,6 @@
 #include <glm/gtc/matrix_transform.hpp>
 void EngineImpl::HandleInput(float dt)
 {
-    if (GetAsyncKeyState(VK_ESCAPE) & 0x8000)
-    {
-        running = false;
-        return;
-    }
-
     float speed = 15.0f * dt;
     glm::vec3 right = glm::normalize(
         glm::cross(cameraFront, cameraUp));

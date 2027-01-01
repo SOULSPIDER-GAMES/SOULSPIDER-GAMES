@@ -3,21 +3,237 @@
 #pragma comment(lib,"d3d12.lib")
 #pragma comment(lib,"dxgi.lib")
 #pragma comment(lib,"d3dcompiler.lib")
-static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+namespace
 {
-    // Escape is intentionally ignored; it must not terminate the engine.
-    if (msg == WM_KEYDOWN && wp == VK_ESCAPE)
+constexpr int ID_PAUSE_RESUME = 1001;
+constexpr int ID_PAUSE_SETTINGS = 1002;
+constexpr int ID_PAUSE_MAIN_MENU = 1003;
+constexpr int ID_PAUSE_QUIT = 1004;
+
+constexpr const char *PAUSE_MENU_CLASS = "SoulSpiderCorePauseMenu";
+
+EngineImpl *g_engine = nullptr;
+HWND g_pauseMenu = nullptr;
+HBRUSH g_pauseMenuBrush = CreateSolidBrush(RGB(25, 27, 39));
+
+void SetGameCursorCapture(bool capture)
+{
+    if (!g_engine || !g_engine->hwnd)
+        return;
+
+    ShowCursor(capture ? FALSE : TRUE);
+    if (!capture)
+    {
+        ClipCursor(nullptr);
+        return;
+    }
+
+    RECT rect = {};
+    GetClientRect(g_engine->hwnd, &rect);
+    MapWindowPoints(g_engine->hwnd, nullptr,
+                    reinterpret_cast<POINT *>(&rect), 2);
+    ClipCursor(&rect);
+}
+
+void ResumeFromPause(HWND menu)
+{
+    HWND engineWindow = g_engine ? g_engine->hwnd : nullptr;
+
+    if (g_engine)
+    {
+        g_engine->paused = false;
+        g_engine->firstMouse = true;
+        g_engine->timeStep.Initialize();
+    }
+
+    if (menu && IsWindow(menu))
+        DestroyWindow(menu);
+    g_pauseMenu = nullptr;
+
+    if (g_engine && engineWindow)
+    {
+        EnableWindow(engineWindow, TRUE);
+        SetGameCursorCapture(true);
+        SetForegroundWindow(engineWindow);
+    }
+}
+
+LRESULT CALLBACK PauseMenuProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    switch (msg)
+    {
+    case WM_CREATE:
+        CreateWindowEx(0, "STATIC", "SOULSPIDER CORE",
+                       WS_CHILD | WS_VISIBLE | SS_CENTER,
+                       30, 28, 340, 32, hwnd, nullptr,
+                       GetModuleHandle(nullptr), nullptr);
+        CreateWindowEx(0, "STATIC", "GAME PAUSED",
+                       WS_CHILD | WS_VISIBLE | SS_CENTER,
+                       30, 65, 340, 28, hwnd, nullptr,
+                       GetModuleHandle(nullptr), nullptr);
+
+        CreateWindowEx(0, "BUTTON", "Resume",
+                       WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                       100, 115, 200, 38, hwnd,
+                       reinterpret_cast<HMENU>(ID_PAUSE_RESUME),
+                       GetModuleHandle(nullptr), nullptr);
+        CreateWindowEx(0, "BUTTON", "Settings",
+                       WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                       100, 163, 200, 38, hwnd,
+                       reinterpret_cast<HMENU>(ID_PAUSE_SETTINGS),
+                       GetModuleHandle(nullptr), nullptr);
+        CreateWindowEx(0, "BUTTON", "Main Menu",
+                       WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                       100, 211, 200, 38, hwnd,
+                       reinterpret_cast<HMENU>(ID_PAUSE_MAIN_MENU),
+                       GetModuleHandle(nullptr), nullptr);
+        CreateWindowEx(0, "BUTTON", "Quit Game",
+                       WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+                       100, 259, 200, 38, hwnd,
+                       reinterpret_cast<HMENU>(ID_PAUSE_QUIT),
+                       GetModuleHandle(nullptr), nullptr);
         return 0;
 
-    if (msg == WM_DESTROY || msg == WM_CLOSE)
+    case WM_COMMAND:
+        switch (LOWORD(wp))
+        {
+        case ID_PAUSE_RESUME:
+            ResumeFromPause(hwnd);
+            return 0;
+        case ID_PAUSE_SETTINGS:
+            MessageBox(hwnd, "Settings menu is not implemented yet.",
+                       "SoulSpiderCore", MB_OK | MB_ICONINFORMATION);
+            return 0;
+        case ID_PAUSE_MAIN_MENU:
+            MessageBox(hwnd, "Main Menu is not implemented yet.",
+                       "SoulSpiderCore", MB_OK | MB_ICONINFORMATION);
+            return 0;
+        case ID_PAUSE_QUIT:
+        {
+            HWND engineWindow = g_engine ? g_engine->hwnd : nullptr;
+            ResumeFromPause(hwnd);
+            if (engineWindow)
+                PostMessage(engineWindow, WM_CLOSE, 0, 0);
+            return 0;
+        }
+        }
+        break;
+
+    case WM_KEYDOWN:
+        if (wp == VK_ESCAPE)
+        {
+            ResumeFromPause(hwnd);
+            return 0;
+        }
+        break;
+
+    case WM_CTLCOLORSTATIC:
+    {
+        HDC dc = reinterpret_cast<HDC>(wp);
+        SetTextColor(dc, RGB(240, 242, 248));
+        SetBkMode(dc, TRANSPARENT);
+        return reinterpret_cast<LRESULT>(g_pauseMenuBrush);
+    }
+
+    case WM_ERASEBKGND:
+    {
+        RECT rect = {};
+        GetClientRect(hwnd, &rect);
+        FillRect(reinterpret_cast<HDC>(wp), &rect, g_pauseMenuBrush);
+        return 1;
+    }
+
+    case WM_CLOSE:
+        ResumeFromPause(hwnd);
+        return 0;
+
+    case WM_DESTROY:
+        if (g_pauseMenu == hwnd)
+            g_pauseMenu = nullptr;
+        return 0;
+    }
+
+    return DefWindowProc(hwnd, msg, wp, lp);
+}
+
+void OpenPauseMenu()
+{
+    if (!g_engine || g_engine->paused || g_pauseMenu)
+        return;
+
+    g_engine->paused = true;
+    SetGameCursorCapture(false);
+
+    WNDCLASSEX wc = {};
+    wc.cbSize = sizeof(wc);
+    wc.lpfnWndProc = PauseMenuProc;
+    wc.hInstance = GetModuleHandle(nullptr);
+    wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+    wc.hbrBackground = g_pauseMenuBrush;
+    wc.lpszClassName = PAUSE_MENU_CLASS;
+
+    if (!RegisterClassEx(&wc) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS)
+    {
+        g_engine->paused = false;
+        SetGameCursorCapture(true);
+        return;
+    }
+
+    RECT ownerRect = {};
+    GetWindowRect(g_engine->hwnd, &ownerRect);
+    const int width = 400;
+    const int height = 350;
+    const int x = ownerRect.left + ((ownerRect.right - ownerRect.left) - width) / 2;
+    const int y = ownerRect.top + ((ownerRect.bottom - ownerRect.top) - height) / 2;
+
+    EnableWindow(g_engine->hwnd, FALSE);
+    g_pauseMenu = CreateWindowEx(
+        WS_EX_TOPMOST, PAUSE_MENU_CLASS, "SoulSpiderCore - Paused",
+        WS_POPUP | WS_CAPTION | WS_SYSMENU,
+        x, y, width, height, g_engine->hwnd, nullptr,
+        GetModuleHandle(nullptr), nullptr);
+
+    if (!g_pauseMenu)
+    {
+        EnableWindow(g_engine->hwnd, TRUE);
+        g_engine->paused = false;
+        SetGameCursorCapture(true);
+        return;
+    }
+
+    ShowWindow(g_pauseMenu, SW_SHOW);
+    UpdateWindow(g_pauseMenu);
+    SetForegroundWindow(g_pauseMenu);
+}
+
+LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
+{
+    if (msg == WM_KEYDOWN && wp == VK_ESCAPE)
+    {
+        OpenPauseMenu();
+        return 0;
+    }
+
+    if (msg == WM_CLOSE)
+    {
+        if (g_pauseMenu)
+            DestroyWindow(g_pauseMenu);
+        DestroyWindow(hwnd);
+        return 0;
+    }
+
+    if (msg == WM_DESTROY)
     {
         PostQuitMessage(0);
         return 0;
     }
+
     return DefWindowProc(hwnd, msg, wp, lp);
+}
 }
 void EngineImpl::InitWindow()
 {
+    g_engine = this;
     hInstance = GetModuleHandle(nullptr);
     WNDCLASSEX wc = {};
     wc.cbSize = sizeof(WNDCLASSEX);

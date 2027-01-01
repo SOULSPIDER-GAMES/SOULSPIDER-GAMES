@@ -30,6 +30,7 @@ struct EngineImpl
     HWND hwnd = nullptr;
     HINSTANCE hInstance = nullptr;
     bool running = true;
+    bool paused = false;
 
     ID3D12Device *device = nullptr;
     IDXGISwapChain3 *swapChain = nullptr;
