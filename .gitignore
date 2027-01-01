@@ -80,13 +80,15 @@ ninja-build/
 tmp/
 temp/
 
+# Third-party libraries
+/libs/
+
 # Package managers / dependencies
 vcpkg_installed/
 .vcpkg/
 conanbuild/
 conan/
 .conan/
-!libs/**
 
 # Generated documentation
 /docs/_build/
