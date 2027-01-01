@@ -70,6 +70,7 @@ struct EngineImpl
     float lastMouseX = WIDTH / 2.0f;
     float lastMouseY = HEIGHT / 2.0f;
     bool firstMouse = true;
+    float mouseSensitivity = 0.08f;
 
     Physics physics;
     TimeStep timeStep;
