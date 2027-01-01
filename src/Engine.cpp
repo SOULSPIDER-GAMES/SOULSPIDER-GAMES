@@ -1127,6 +1127,8 @@ void Engine::Render()
 void Engine::Run()
 {
     MSG msg = {};
+    double accumulator = 0.0;
+
     while (running)
     {
         while (PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE))
@@ -1136,14 +1138,40 @@ void Engine::Run()
             if (msg.message == WM_QUIT)
                 running = false;
         }
+
         if (!running)
             break;
 
         QueryPerformanceCounter(&currTime);
-        float dt = (float)(currTime.QuadPart - lastTime.QuadPart) / freq.QuadPart;
+        double frameTime =
+            static_cast<double>(currTime.QuadPart - lastTime.QuadPart) /
+            static_cast<double>(freq.QuadPart);
         lastTime = currTime;
 
-        Update(dt);
+        // Avoid a huge simulation backlog after a debugger pause or window stall.
+        if (frameTime > MAX_FRAME_DELTA)
+            frameTime = MAX_FRAME_DELTA;
+
+        accumulator += frameTime;
+
+        int fixedSteps = 0;
+        while (accumulator >= FIXED_TIMESTEP &&
+               fixedSteps < MAX_FIXED_STEPS &&
+               running)
+        {
+            Update(static_cast<float>(FIXED_TIMESTEP));
+            accumulator -= FIXED_TIMESTEP;
+            ++fixedSteps;
+        }
+
+        // Drop excessive backlog rather than entering the spiral of death.
+        if (fixedSteps == MAX_FIXED_STEPS &&
+            accumulator >= FIXED_TIMESTEP)
+        {
+            accumulator = 0.0;
+        }
+
+        // Render once per outer frame; simulation remains fixed at 60 Hz.
         Render();
     }
 }

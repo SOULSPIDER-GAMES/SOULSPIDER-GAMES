@@ -11,6 +11,11 @@ static const int WIDTH = 1280;
 static const int HEIGHT = 720;
 static const int FRAME_COUNT = 2;
 
+// Fixed-step simulation settings
+static constexpr double FIXED_TIMESTEP = 1.0 / 60.0;
+static constexpr double MAX_FRAME_DELTA = 0.25;
+static constexpr int MAX_FIXED_STEPS = 8;
+
 struct SceneConstants
 {
     float mvp[16];       // model view projection
