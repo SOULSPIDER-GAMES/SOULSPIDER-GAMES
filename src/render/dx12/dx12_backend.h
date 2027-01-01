@@ -37,6 +37,7 @@ struct EngineImpl
     ID3D12CommandQueue *commandQueue = nullptr;
     ID3D12DescriptorHeap *rtvHeap = nullptr;
     ID3D12DescriptorHeap *dsvHeap = nullptr;
+    ID3D12DescriptorHeap *imguiSrvHeap = nullptr;
     ID3D12Resource *renderTargets[FRAME_COUNT] = {};
     ID3D12Resource *depthBuffer = nullptr;
     ID3D12CommandAllocator *commandAllocator = nullptr;
@@ -78,6 +79,8 @@ struct EngineImpl
     void Shutdown();
     void InitWindow();
     void InitDX12();
+    void InitImGui();
+    void ShutdownImGui();
     void InitDepthBuffer();
     void InitShaders();
     void InitCubeGeometry();
